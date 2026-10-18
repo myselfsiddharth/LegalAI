@@ -1,0 +1,26 @@
+{
+ "n": 30,
+ "first_stage": {
+  "r10": 0.1756,
+  "mrr": 0.3391
+ },
+ "reranked": {
+  "r10": 0.1756,
+  "mrr": 0.3471
+ },
+ "r10_gain": 0.0,
+ "r10_gain_ci95": [
+  -0.05,
+  0.0389
+ ],
+ "unscored_slots": 1320,
+ "score_distribution": {
+  "missing": 1320,
+  "1": 62,
+  "2": 66,
+  "3": 34,
+  "0": 18
+ },
+ "lists": "memo",
+ "model": "qwen35-397b-a17b"
+}

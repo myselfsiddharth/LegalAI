@@ -1,0 +1,25 @@
+{
+ "n": 30,
+ "first_stage": {
+  "r10": 0.1756,
+  "mrr": 0.3391
+ },
+ "reranked": {
+  "r10": 0.2118,
+  "mrr": 0.398
+ },
+ "r10_gain": 0.0361,
+ "r10_gain_ci95": [
+  -0.0114,
+  0.0884
+ ],
+ "unscored_slots": 0,
+ "score_distribution": {
+  "2": 457,
+  "3": 297,
+  "1": 497,
+  "0": 249
+ },
+ "lists": "memo",
+ "model": "glm-5-3"
+}

@@ -50,12 +50,13 @@ def render_card(n: int, title: str, c: dict | None) -> str:
             f"\n   Holdings: {'; '.join(c['holdings'])}\n   Provisions: {'; '.join(c['provisions'])}")
 
 
-def score_batch(query: str, items: list[tuple[str, str, dict | None]], model: str) -> dict:
+def score_batch(query: str, items: list[tuple[str, str, dict | None]], model: str,
+                max_tokens: int = 400) -> dict:
     body = query + "\n\n## CANDIDATE PRECEDENTS\n\n" + "\n\n".join(
         render_card(n, t, c) for n, (_, t, c) in enumerate(items, 1))
     res = client.complete([{"role": "system", "content": client.load_prompt(PROMPT_ID)},
                            {"role": "user", "content": body}],
-                          model=model, json_schema=Reply, prompt_id=PROMPT_ID, max_tokens=400)
+                          model=model, json_schema=Reply, prompt_id=PROMPT_ID, max_tokens=max_tokens)
     out = {}
     if res.ok and res.parsed is not None:
         for s in res.parsed.scores:
@@ -76,6 +77,9 @@ def main() -> None:
     ap.add_argument("--lists", default="memo",
                     help="'memo' (RRF of full-text BM25 + dense), 'memo_all' (+ card retrievers), "
                          "or 'union' (both top-50s, ordered by memo_all)")
+    ap.add_argument("--n", type=int, default=0, help="first N queries only (model pilots)")
+    ap.add_argument("--max-tokens", type=int, default=400,
+                    help="raise for reasoning models, whose thinking otherwise eats the budget")
     args = ap.parse_args()
 
     d = json.loads(CANDS.read_text())
@@ -85,6 +89,8 @@ def main() -> None:
                  for c, v in d["candidates"].items() if "memo_all" in v}
     else:
         cands = {c: v[args.lists] for c, v in d["candidates"].items() if args.lists in v}
+    if args.n:
+        cands = dict(sorted(cands.items())[: args.n])
     memo = {r["case_id"]: r["memo"] for r in map(json.loads, open(MEMOS)) if r["status"] == "ok"}
     nar = {r["case_id"]: r["narrative"] for r in map(json.loads, open(NAR)) if r["status"] == "ok"}
     cards = {r["doc_id"]: r["card"] for r in map(json.loads, open(CARDS)) if r["status"] == "ok"}
@@ -102,13 +108,14 @@ def main() -> None:
           f"cards missing for {sum(1 for lst in cands.values() for x in lst if x not in cards)} slots")
 
     with ThreadPoolExecutor(max_workers=32) as pool:
-        res = list(pool.map(lambda j: (j[0], score_batch(j[1], j[2], args.model)), jobs))
+        res = list(pool.map(lambda j: (j[0], score_batch(j[1], j[2], args.model, args.max_tokens)), jobs))
     scores: dict[str, dict] = {}
     for c, sc in res:
         scores.setdefault(c, {}).update(sc)
 
-    (paths.ROOT / "product" / "data" / f"rerank_scores_{args.lists}.json").write_text(json.dumps(scores))
-    if args.lists == "memo":
+    tag = f"{args.lists}_{args.model}_{args.n or 'all'}"
+    (paths.ROOT / "product" / "data" / f"rerank_scores_{tag}.json").write_text(json.dumps(scores))
+    if args.lists == "memo" and not args.n and args.model == "qwen3-235b-a22b-instruct-2507":
         (paths.ROOT / "product" / "data" / "rerank_scores.json").write_text(json.dumps(scores))
     base_r10, base_mrr, rr_r10, rr_mrr = [], [], [], []
     unscored = 0
@@ -130,9 +137,9 @@ def main() -> None:
            "r10_gain": round(float(diff.mean()), 4),
            "r10_gain_ci95": [round(float(np.percentile(bs, 2.5)), 4), round(float(np.percentile(bs, 97.5)), 4)],
            "unscored_slots": unscored, "score_distribution": {str(k): v for k, v in dist.items()}}
-    out["lists"] = args.lists
-    OUT.with_name(f"rerank_{args.lists}.json").write_text(json.dumps(out, indent=1))
-    if args.lists == "memo":
+    out["lists"], out["model"] = args.lists, args.model
+    OUT.with_name(f"rerank_{tag}.json").write_text(json.dumps(out, indent=1))
+    if args.lists == "memo" and not args.n and args.model == "qwen3-235b-a22b-instruct-2507":
         OUT.write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 

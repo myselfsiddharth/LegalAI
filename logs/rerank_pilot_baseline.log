@@ -1,0 +1,7 @@
+== qwen3-235b-a22b-instruct-2507 (baseline, from first run)
+  "r10": 0.1756,
+  "mrr": 0.3391
+  "r10": 0.2241,
+  "mrr": 0.3548
+ "r10_gain": 0.0485,
+ "unscored_slots": 0,

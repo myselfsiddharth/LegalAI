@@ -1,0 +1,30 @@
+== deepseek-v4-1-flash
+  "r10": 0.1756,
+  "mrr": 0.3391
+  "r10": 0.206,
+  "mrr": 0.3388
+ "r10_gain": 0.0304,
+ "unscored_slots": 1050,
+== glm-5-3
+  "r10": 0.1756,
+  "mrr": 0.3391
+  "r10": 0.2118,
+  "mrr": 0.398
+ "r10_gain": 0.0361,
+ "unscored_slots": 0,
+== minimax-m3
+  "r10": 0.1756,
+  "mrr": 0.3391
+  "r10": 0.1863,
+  "mrr": 0.3647
+ "r10_gain": 0.0106,
+ "unscored_slots": 0,
+== gpt-oss-120b
+  "r10": 0.1756,
+  "mrr": 0.3391
+  "r10": 0.2012,
+  "mrr": 0.3171
+ "r10_gain": 0.0255,
+ "unscored_slots": 0,
+== qwen3-235b-a22b-thinking-2507
+== qwen3-235b-a22b-thinking-2507: HUNG 13h41m at 0% CPU with 48 open sockets; killed, no result

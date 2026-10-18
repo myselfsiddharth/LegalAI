@@ -1,0 +1,25 @@
+{
+ "n": 30,
+ "first_stage": {
+  "r10": 0.1756,
+  "mrr": 0.3391
+ },
+ "reranked": {
+  "r10": 0.2241,
+  "mrr": 0.3548
+ },
+ "r10_gain": 0.0485,
+ "r10_gain_ci95": [
+  0.0057,
+  0.0984
+ ],
+ "unscored_slots": 0,
+ "score_distribution": {
+  "2": 472,
+  "3": 291,
+  "1": 604,
+  "0": 133
+ },
+ "lists": "memo",
+ "model": "qwen3-235b-a22b-instruct-2507"
+}

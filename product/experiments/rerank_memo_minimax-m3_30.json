@@ -1,0 +1,25 @@
+{
+ "n": 30,
+ "first_stage": {
+  "r10": 0.1756,
+  "mrr": 0.3391
+ },
+ "reranked": {
+  "r10": 0.1863,
+  "mrr": 0.3647
+ },
+ "r10_gain": 0.0106,
+ "r10_gain_ci95": [
+  -0.0466,
+  0.0667
+ ],
+ "unscored_slots": 0,
+ "score_distribution": {
+  "2": 541,
+  "3": 399,
+  "1": 377,
+  "0": 183
+ },
+ "lists": "memo",
+ "model": "minimax-m3"
+}

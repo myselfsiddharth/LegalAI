@@ -1,0 +1,25 @@
+{
+ "n": 30,
+ "first_stage": {
+  "r10": 0.1756,
+  "mrr": 0.3391
+ },
+ "reranked": {
+  "r10": 0.2012,
+  "mrr": 0.3171
+ },
+ "r10_gain": 0.0255,
+ "r10_gain_ci95": [
+  -0.026,
+  0.0896
+ ],
+ "unscored_slots": 0,
+ "score_distribution": {
+  "2": 435,
+  "1": 359,
+  "0": 444,
+  "3": 262
+ },
+ "lists": "memo",
+ "model": "gpt-oss-120b"
+}
