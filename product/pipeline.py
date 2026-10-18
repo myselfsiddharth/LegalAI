@@ -151,8 +151,13 @@ class LexGraph:
         t = {}
         exclude = set(exclude)
         t0 = time.time()
+        # Element analysis needs only the story, so it starts now and runs alongside memo,
+        # retrieval, rerank and brief instead of after them.
+        bg = ThreadPoolExecutor(max_workers=1)
+        fe = bg.submit(self.elements, narrative)
         memo = issue_memo("live", narrative, MODEL)
         if memo.get("status") != "ok":
+            bg.shutdown(wait=False)
             return {"error": f"issue memo failed: {memo.get('status')}"}
         m = memo["memo"]
         query = narrative + "\n\n" + memo_text(m)
@@ -181,11 +186,10 @@ class LexGraph:
                       if l not in ("CONST:Art136", "CONST:Art142")]
 
         t0 = time.time()
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            fe = pool.submit(self.elements, narrative)
-            fb = pool.submit(self._brief, narrative, m, prec, provisions)
-            elements, (brief, cert) = fe.result(), fb.result()
-        t["elements+brief"] = time.time() - t0
+        brief, cert = self._brief(narrative, m, prec, provisions)
+        elements = fe.result()
+        bg.shutdown(wait=False)
+        t["brief(+elements tail)"] = time.time() - t0
         return {"memo": m, "precedents": prec, "provisions": provisions, "elements": elements,
                 "brief": brief, "certification": cert, "timings_s": {k: round(v, 1) for k, v in t.items()},
                 "more_precedents": [{"doc_id": d, "title": self.titles[d], "year": self.years[d],

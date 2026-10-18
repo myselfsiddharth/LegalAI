@@ -12,14 +12,19 @@ system's precedents the court actually cited -- the same setting as product/expe
 from __future__ import annotations
 
 import json
+import re
+import time
 
 import streamlit as st
 
 from src import paths
+from product.export import to_docx
 from product.pipeline import LexGraph
 
 st.set_page_config(page_title="LexGraph", layout="wide")
 P = paths.ROOT / "product"
+MATTERS = P / "matters"            # saved analyses, one JSON per matter (gitignored)
+MATTERS.mkdir(exist_ok=True)
 
 BADGE = {"GOOD": "🟢 good law", "UNKNOWN": "⚪ no later treatment recorded",
          "DOUBTED": "🟠 doubted", "OVERRULED": "🔴 overruled"}
@@ -46,7 +51,7 @@ st.caption("From a client's story to a research brief in which every authority i
            "Indian Supreme Court land and property law, 1950–2025.")
 
 with st.sidebar:
-    mode = st.radio("Input", ["Your client's story", "Held-out example"])
+    mode = st.radio("Input", ["Your client's story", "Held-out example", "Saved matter"])
     ex = examples()
     case_id, as_of, exclude = None, None, ()
     if mode == "Held-out example":
@@ -54,10 +59,21 @@ with st.sidebar:
         case_id = opts[st.selectbox("Case (retold as a client's story)", list(opts))]
         as_of, exclude = ex[case_id]["year"], (case_id,)
         st.caption(f"Runs as of {as_of}: only earlier judgments, the case itself excluded.")
+    if mode == "Saved matter":
+        saved = sorted(MATTERS.glob("*.json"), reverse=True)
+        if not saved:
+            st.caption("No saved matters yet.")
+        else:
+            pick = st.selectbox("Matter", saved, format_func=lambda p: p.stem)
+            if st.button("Open"):
+                rec = json.loads(pick.read_text())
+                st.session_state.update(out=rec["out"], story=rec["story"], matter=rec["matter"], case=None)
     st.divider()
     st.caption("Each run makes ~10 model calls on ASU Voyager and takes about a minute.")
 
-default = ex[case_id]["narrative"] if case_id else ""
+default = ex[case_id]["narrative"] if case_id else st.session_state.get("story", "")
+matter = st.text_input("Matter name", value=st.session_state.get("matter", ""),
+                       placeholder="e.g. Sharma v. DDA — acquisition of Khasra 62")
 story = st.text_area("Client's story", value=default, height=220,
                      placeholder="What happened, in the client's words: the property, the documents, "
                                  "what the other side did, what the client wants.")
@@ -66,7 +82,7 @@ go = st.button("Prepare brief", type="primary", disabled=not story.strip())
 if go:
     with st.spinner("Spotting issues, searching 6,911 judgments, reranking, checking good law, drafting…"):
         st.session_state["out"] = engine().analyse(story, as_of_year=as_of, exclude=exclude)
-        st.session_state["case"] = case_id
+        st.session_state.update(case=case_id, story=story, matter=matter)
 
 out = st.session_state.get("out")
 if out:
@@ -80,6 +96,16 @@ if out:
     c[1].metric("Facts quoted verbatim", f"{cert.get('fact_ok', 0)}/{cert.get('fact_ok', 0) + cert.get('fact_refused', 0)}")
     c[2].metric("Provisions from prediction", f"{cert.get('provision_ok', 0)}/{cert.get('provision_ok', 0) + cert.get('provision_unverified', 0)}")
     c[3].metric("Time", f"{sum(out['timings_s'].values()):.0f}s")
+    a, b2 = st.columns(2)
+    name = st.session_state.get("matter") or "brief"
+    a.download_button("Download brief (.docx)", to_docx(out, st.session_state.get("story", ""), name),
+                      file_name=re.sub(r"[^\w-]+", "_", name)[:60] + ".docx",
+                      mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    if b2.button("Save matter"):
+        slug = re.sub(r"[^\w-]+", "_", name)[:50]
+        f = MATTERS / f"{time.strftime('%Y%m%d-%H%M')}_{slug}.json"
+        f.write_text(json.dumps({"matter": name, "story": st.session_state.get("story", ""), "out": out}))
+        st.success(f"Saved as {f.stem}")
 
     tab_b, tab_p, tab_e, tab_m = st.tabs(["Brief", "Precedents", "Elements", "Issue memo"])
     with tab_b:

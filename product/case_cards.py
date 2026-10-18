@@ -55,19 +55,27 @@ def one(doc_id: str, text: str, model: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="card every case in the corpus")
+    ap.add_argument("--corpus-all", action="store_true",
+                    help="read texts from corpus_all.jsonl (all 26,688 SC judgments) instead of the "
+                         "land subset")
+    ap.add_argument("--ids-file", help="card only the doc ids listed (one per line)")
     ap.add_argument("--model", default="qwen3-235b-a22b-instruct-2507")
     ap.add_argument("--workers", type=int, default=48)
     args = ap.parse_args()
 
     want = None
-    if not args.all:
+    if args.ids_file:
+        want = {l.strip() for l in open(args.ids_file) if l.strip()}
+    elif not args.all:
         d = json.loads(CANDS.read_text())
         want = {x for v in d["candidates"].values() for k in v.values() for x in k}
     done = set()
     if OUT.exists():
         done = {r["doc_id"] for r in map(json.loads, open(OUT)) if r["status"] == "ok"}
     jobs = []
-    for line in open(paths.INTERIM / "case_text.jsonl"):
+    src = (paths.ROOT / "product" / "data" / "corpus_all.jsonl") if args.corpus_all \
+        else (paths.INTERIM / "case_text.jsonl")
+    for line in open(src):
         r = json.loads(line)
         if (want is None or r["doc_id"] in want) and r["doc_id"] not in done:
             jobs.append((r["doc_id"], r["text"]))
