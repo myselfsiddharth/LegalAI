@@ -47,6 +47,27 @@ EMBED_DIM = 4096
 # concurrency, so 90s would time out work that is progressing fine -- and each timeout costs four
 # retries with quadratic backoff, which is far worse than waiting.
 TIMEOUT_S = float(os.environ.get("VOYAGER_TIMEOUT_S", "90"))
+# TIMEOUT_S is httpx's timeout, which bounds each phase and each READ BETWEEN BYTES -- not the
+# request as a whole. A server that holds the connection open or trickles bytes never trips it: a
+# reasoning-model run hung 13h41m at 0% CPU with 48 open sockets on 2026-10-17. DEADLINE_S is a hard
+# wall-clock limit per attempt, enforced outside the HTTP stack, so no call can outlive it.
+DEADLINE_S = float(os.environ.get("VOYAGER_DEADLINE_S", str(TIMEOUT_S + 30)))
+_DEADLINE_POOL = None
+
+
+def _with_deadline(fn, *args, **kwargs):
+    """Run fn under a wall-clock deadline. On expiry raise TimeoutError; the worker thread is
+    abandoned (its socket closes when the server finally answers or gives up), the caller is not."""
+    global _DEADLINE_POOL
+    if _DEADLINE_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _DEADLINE_POOL = ThreadPoolExecutor(max_workers=256, thread_name_prefix="voyager")
+    fut = _DEADLINE_POOL.submit(fn, *args, **kwargs)
+    try:
+        return fut.result(timeout=DEADLINE_S)
+    except TimeoutError:
+        fut.cancel()
+        raise TimeoutError(f"no complete response within the {DEADLINE_S:.0f}s wall-clock deadline")
 MAX_ATTEMPTS = 4
 BACKOFF_BASE_S = 2.0
 
@@ -250,7 +271,7 @@ def complete(messages: Sequence[dict],
                           max_tokens=max_tokens)
             if seed is not None:
                 kwargs["seed"] = seed
-            resp = client.chat.completions.create(**kwargs)
+            resp = _with_deadline(client.chat.completions.create, **kwargs)
             text = (resp.choices[0].message.content or "")
             u = getattr(resp, "usage", None)
             pt = getattr(u, "prompt_tokens", 0) or 0
@@ -340,7 +361,7 @@ def embed(texts: Sequence[str], model: str | None = None, batch_size: int = 32,
         batch = [texts[i] for i in idx]
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
-                resp = client.embeddings.create(model=model, input=batch)
+                resp = _with_deadline(client.embeddings.create, model=model, input=batch)
                 return idx, [d.embedding for d in resp.data]
             except Exception as e:                              # noqa: BLE001
                 if attempt == MAX_ATTEMPTS:
