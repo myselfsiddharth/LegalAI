@@ -1,0 +1,24 @@
+93 queries; targets reachable: land pool 652, all pool 837 (83 matched by citation name)
+BM25 over all judgments...
+dense over all judgments (first 8,000 scrubbed chars)...
+{
+ "land_r10_land": 0.1766,
+ "land_r50_land": 0.3688,
+ "land_r10_all": 0.1538,
+ "land_r50_all": 0.3113,
+ "all_r10_land": 0.1752,
+ "all_r50_land": 0.3315,
+ "all_r10_all": 0.157,
+ "all_r50_all": 0.3046,
+ "all_minus_land_r10_on_all_targets": 0.0032,
+ "ci95": [
+  -0.0054,
+  0.0126
+ ],
+ "targets": {
+  "land": 652,
+  "all": 837,
+  "matched_by_name": 83
+ }
+}
+329 candidates need a case card -> product/data/cards_needed.txt

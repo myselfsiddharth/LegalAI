@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -52,6 +53,7 @@ def boot(a, b):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rerank", action="store_true")
+    ap.add_argument("--dense", choices=("masked", "raw"), default="masked")
     args = ap.parse_args()
 
     docs = [json.loads(l) for l in open(CORPUS)]
@@ -100,8 +102,30 @@ def main() -> None:
     idx.build(lambda: ((d["doc_id"], d["year"], scrub_citations(d["text"])) for d in docs), verbose=False)
     ids = [d["doc_id"] for d in docs]
     pos = {d: i for i, d in enumerate(ids)}
-    print("dense over all judgments (first 8,000 scrubbed chars)...", flush=True)
-    D = client.embed([scrub_citations(d["text"])[:8000] for d in docs], batch_size=32, workers=24)
+    # Dense representation: the facts-only masked text wherever it exists (land: masked_text.jsonl;
+    # 14,168 others: corpus_wide.jsonl), the first 8,000 raw characters only as a fallback. A first run
+    # used raw openings for everything and both the first stage and the rerank gain dropped -- raw
+    # openings are mostly captions and headnotes. --dense raw reproduces that run.
+    masked = {}
+    if args.dense == "masked":
+        for r in map(json.loads, open(paths.INTERIM / "masked_text.jsonl")):
+            if r.get("masked_text"):
+                masked[r["doc_id"]] = r["masked_text"]
+        stem = {d["doc_id"][2:]: d["doc_id"] for d in docs if d["doc_id"].startswith("f:")}
+        for r in map(json.loads, open(paths.INTERIM / "corpus_wide.jsonl")):
+            did = stem.get(re.sub(r"_\d+$", "", r["doc_id"]))
+            if did and r.get("masked_text"):
+                masked[did] = r["masked_text"]
+        def rep(d):
+            m = masked.get(d["doc_id"]) or masked.get(d.get("ik_id") or "")
+            return scrub_citations(m)[:8000] if m else scrub_citations(d["text"])[:8000]
+    else:
+        def rep(d):
+            return scrub_citations(d["text"])[:8000]
+    n_masked = sum(1 for d in docs if masked.get(d["doc_id"]) or masked.get(d.get("ik_id") or ""))
+    print(f"dense over all judgments: masked text for {n_masked:,}/{len(docs):,}, raw opening otherwise",
+          flush=True)
+    D = client.embed([rep(d) for d in docs], batch_size=32, workers=24)
     ok = D.any(axis=1)
     D = D / (np.linalg.norm(D, axis=1, keepdims=True) + 1e-9)
     yr = np.array([years[d] for d in ids])
@@ -139,6 +163,8 @@ def main() -> None:
     have = {json.loads(l)["doc_id"] for l in open(P / "data" / "case_cards.jsonl")}
     need = sorted({x for v in cands.values() for x in v} - have)
     (P / "data" / "cards_needed.txt").write_text("\n".join(need))
+    res["dense"] = args.dense
+    EXP.with_name(f"eval_all_{args.dense}.json").write_text(json.dumps(res, indent=1))
     EXP.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
     print(f"{len(need)} candidates need a case card -> product/data/cards_needed.txt")

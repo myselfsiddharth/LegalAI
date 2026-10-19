@@ -1,0 +1,34 @@
+{
+ "land_r10_land": 0.1766,
+ "land_r50_land": 0.3688,
+ "land_r10_all": 0.1538,
+ "land_r50_all": 0.3113,
+ "all_r10_land": 0.1752,
+ "all_r50_land": 0.3315,
+ "all_r10_all": 0.157,
+ "all_r50_all": 0.3046,
+ "all_minus_land_r10_on_all_targets": 0.0032,
+ "ci95": [
+  -0.0054,
+  0.0126
+ ],
+ "targets": {
+  "land": 652,
+  "all": 837,
+  "matched_by_name": 83
+ },
+ "rerank": {
+  "r10_first_all_targets": 0.157,
+  "r10_reranked_all_targets": 0.163,
+  "rerank_gain_ci95_all": [
+   -0.0236,
+   0.0371
+  ],
+  "r10_first_land_targets": 0.1752,
+  "r10_reranked_land_targets": 0.1785,
+  "rerank_gain_ci95_land": [
+   -0.0287,
+   0.0371
+  ]
+ }
+}
