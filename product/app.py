@@ -91,7 +91,11 @@ if out:
         st.stop()
     prec = {p["id"]: p for p in out["precedents"]}
     cert = out["certification"] or {}
-    c = st.columns(4)
+    c = st.columns(5)
+    sup = cert.get("proposition_supported", 0) + cert.get("proposition_partial", 0)
+    tot = sum(v for k, v in cert.items() if k.startswith("proposition_"))
+    c[4].metric("Holdings verified", f"{sup}/{tot}", help="Each case's cited proposition checked against "
+                "the judgment itself; supported only with a verbatim quote")
     c[0].metric("Precedents certified", f"{cert.get('precedent_ok', 0)}/{cert.get('precedent_ok', 0) + cert.get('precedent_refused', 0)}")
     c[1].metric("Facts quoted verbatim", f"{cert.get('fact_ok', 0)}/{cert.get('fact_ok', 0) + cert.get('fact_refused', 0)}")
     c[2].metric("Provisions from prediction", f"{cert.get('provision_ok', 0)}/{cert.get('provision_ok', 0) + cert.get('provision_unverified', 0)}")
@@ -122,11 +126,19 @@ if out:
                     r.markdown("**The other side will say**\n\n" + iss["opponent_argument"])
                     if iss.get("precedents_checked"):
                         st.markdown("**Authorities**")
+                        PROP = {"SUPPORTED": "✅ the judgment supports this", "PARTIAL": "🟡 partly supported",
+                                "NOT_SUPPORTED": "❌ the judgment does NOT support this",
+                                "UNCLEAR": "❔ could not confirm", "QUOTE_FAILED": "❔ could not confirm"}
                         for x in iss["precedents_checked"]:
                             p = prec.get(x["ref"].strip())
                             if x["certified"] and p:
                                 link = f"[{p['title']}]({p['url']})" if p.get("url") else p["title"]
-                                st.markdown(f"✅ {link} — {BADGE[p['good_law']['status']]}")
+                                st.markdown(f"🔗 {link} — {BADGE[p['good_law']['status']]}")
+                                if x.get("proposition"):
+                                    v = (x.get("certified") if isinstance(x.get("certified"), str) else "").upper()
+                                    st.caption(f"Cited for: {x['proposition']}  ·  **{PROP.get(v, '❔ not checked')}**")
+                                    if x.get("quote") and v in ("SUPPORTED", "PARTIAL"):
+                                        st.caption(f"> “{x['quote'][:300]}”")
                             else:
                                 st.markdown(f"❌ `{x['ref']}` — refused: not among the retrieved precedents")
                     if iss.get("provisions_checked"):

@@ -51,8 +51,15 @@ def to_docx(out: dict, story: str, matter: str = "") -> bytes:
             for x in iss["precedents_checked"]:
                 pp = prec.get(x["ref"].strip())
                 if x["certified"] and pp:
-                    doc.add_paragraph(f"{pp['title']} ({pp['year']}) -- certified; {STATUS[pp['good_law']['status']]}"
+                    doc.add_paragraph(f"{pp['title']} ({pp['year']}) -- real and retrievable; {STATUS[pp['good_law']['status']]}"
                                       + (f"; {pp['url']}" if pp.get("url") else ""), style="List Bullet")
+                    if x.get("proposition"):
+                        v = str(x.get("certified")).upper()
+                        verdict = {"SUPPORTED": "holding verified against the judgment",
+                                   "PARTIAL": "partly supported by the judgment",
+                                   "NOT_SUPPORTED": "NOT supported by the judgment -- do not rely"}.get(v, "holding not confirmed")
+                        doc.add_paragraph(f"Cited for: {x['proposition']} [{verdict}]"
+                                          + (f" -- \u201c{x['quote'][:300]}\u201d" if v in ("SUPPORTED", "PARTIAL") and x.get("quote") else ""))
                 else:
                     doc.add_paragraph(f"{x['ref']} -- REFUSED: not among the retrieved precedents", style="List Bullet")
         if iss.get("provisions_checked"):

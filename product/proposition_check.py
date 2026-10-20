@@ -101,6 +101,26 @@ def best_passages(text: str, query: str, k: int = 4) -> list[str]:
     return [ps[i] for i in sorted(order)]
 
 
+def verify_pair(proposition: str, title: str, text: str, extra: list[str] | None = None,
+                model: str = VERIFIER) -> dict:
+    """Check one (judgment, proposition). Returns verdict, quote and `certified`: SUPPORTED / PARTIAL
+    only with a verbatim quote from the evidence shown, else quote_failed / NOT_SUPPORTED / UNCLEAR /
+    no_answer. Shared by the evaluation and the live product."""
+    ev = best_passages(text, proposition) + [e[:900] for e in (extra or [])][:2]
+    body = (f"PROPOSITION: {proposition}\n\nJUDGMENT: {title}\n\n"
+            + "\n\n".join(f"[{i}] {e}" for i, e in enumerate(ev, 1)))
+    res = client.complete([{"role": "system", "content": client.load_prompt("prop_verify.v1")},
+                           {"role": "user", "content": body}], model=model, json_schema=Verdict,
+                          prompt_id="prop_verify.v1", max_tokens=600)
+    if not res.ok or res.parsed is None:
+        return {"certified": "no_answer" if not res.ok else "unparsed", "quote": ""}
+    v = res.parsed
+    verdict = v.verdict.strip().upper()
+    if verdict in ("SUPPORTED", "PARTIAL") and not (len(norm(v.quote)) > 40 and any(norm(v.quote) in norm(e) for e in ev)):
+        return {"verdict": verdict, "certified": "quote_failed", "quote": v.quote}
+    return {"verdict": verdict, "certified": verdict, "quote": v.quote}
+
+
 def write_briefs(arms):
     reg = {r["doc_id"]: r for r in map(json.loads, open(paths.CASE_REGISTRY))}
     nar = {r["case_id"]: r["narrative"] for r in map(json.loads, open(P / "data" / "client_narratives.jsonl")) if r["status"] == "ok"}

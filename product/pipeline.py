@@ -13,7 +13,9 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
   4. good law            treatments by later courts (direction-checked), as of the query date
   5. statutes            kNN vote over the 25 most similar decided cases
   6. elements            S4 (element_satisfy.v2) on the narrative's sentences
-  7. brief               brief.v1, citing only P1..P8 and the predicted provisions
+  7. brief               brief.v2, citing only P1..P8 -- each with the proposition it is cited for
+  7b. propositions        every (precedent, proposition) checked against the judgment by a different
+                         model family (glm-5-3), supported only with a verbatim quote
   8. certification       every precedent id, quoted fact and provision checked mechanically
 
 `as_of_year` restricts every authority to cases decided before that year (evaluation); `exclude`
@@ -34,7 +36,8 @@ from src import paths
 from src.authorities.precedent_retrieve import rrf
 from src.authorities.retrieval import BM25Index, scrub_citations
 from src.llm import client
-from product.brief import Brief, norm
+from product.brief import norm
+from product.proposition_check import Brief, verify_pair
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
 from product.rerank import score_batch
@@ -85,6 +88,21 @@ class LexGraph:
         for r in map(json.loads, open(P / "data" / "treatments.jsonl")):
             if r.get("treatment"):
                 self.treat.setdefault(r["cited"], []).append((r["citing_year"], r["treatment"], r.get("quote", "")))
+        # byte offsets into case_text.jsonl, so a judgment's text can be read on demand for
+        # proposition checks without holding 226 MB in memory
+        self.text_off = {}
+        with open(paths.INTERIM / "case_text.jsonl", "rb") as fh:
+            off = 0
+            for line in fh:
+                m_ = re.match(rb'\{"doc_id": "([^"]+)"', line)
+                if m_:
+                    self.text_off[m_.group(1).decode()] = off
+                off += len(line)
+        self.later = {}
+        cf = P / "data" / "citedfor_passages.jsonl"
+        if cf.exists():
+            for r in map(json.loads, open(cf)):
+                self.later.setdefault(r["cited"], []).append((r["year"], r["text"]))
         self.stat_labels = {r["doc_id"]: r["labels_all"] for r in map(json.loads, open(paths.INTERIM / "statute_targets.jsonl"))}
         from v2.element_catalogue import load_claims
         self.claims = load_claims()
@@ -148,6 +166,7 @@ class LexGraph:
 
     # ---------------------------------------------------------------- the whole thing
     def analyse(self, narrative: str, as_of_year: int | None = None, exclude: tuple = ()) -> dict:
+        self._as_of = as_of_year
         t = {}
         exclude = set(exclude)
         t0 = time.time()
@@ -207,17 +226,25 @@ class LexGraph:
         body = (f"## CLIENT'S STORY\n\n{narrative}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}\n"
                 f"Claims: {'; '.join(m['claims'])}\n\n## PRECEDENTS\n\n{plist}\n\n## PROVISIONS\n\n"
                 + ", ".join(provisions))
-        res = client.complete([{"role": "system", "content": client.load_prompt("brief.v1")},
+        res = client.complete([{"role": "system", "content": client.load_prompt("brief.v2")},
                                {"role": "user", "content": body}],
-                              model=MODEL, json_schema=Brief, prompt_id="brief.v1", max_tokens=2500)
+                              model=MODEL, json_schema=Brief, prompt_id="brief.v2", max_tokens=3000)
         if not res.ok or res.parsed is None:
             return None, {"error": "brief failed"}
         b = res.parsed.model_dump()
-        ids = {p["id"] for p in prec}
+        byid = {p["id"]: p for p in prec}
         nn = norm(narrative)
         cert = Counter()
+        jobs = []
         for iss in b["issues"]:
-            iss["precedents_checked"] = [{"ref": x, "certified": x.strip() in ids} for x in iss["precedents"]]
+            iss["precedents_checked"] = []
+            for x in iss["precedents"]:
+                ref = (x.get("id") or "").strip()
+                row = {"ref": ref, "certified": ref in byid, "proposition": x.get("proposition", "")}
+                iss["precedents_checked"].append(row)
+                if row["certified"]:
+                    jobs.append(row)
+            iss["precedents"] = [r["ref"] for r in iss["precedents_checked"]]
             iss["facts_checked"] = [{"quote": f, "verbatim": len(norm(f)) > 15 and norm(f) in nn} for f in iss["facts"]]
             iss["provisions_checked"] = [{"label": s, "predicted": s.strip() in provisions} for s in iss["provisions"]]
             for x in iss["precedents_checked"]:
@@ -226,7 +253,26 @@ class LexGraph:
                 cert["fact_ok" if x["verbatim"] else "fact_refused"] += 1
             for x in iss["provisions_checked"]:
                 cert["provision_ok" if x["predicted"] else "provision_unverified"] += 1
+        def check(row):
+            p = byid[row["ref"]]
+            text = self.text(p["doc_id"])
+            extra = [t for y, t in self.later.get(p["doc_id"], []) if as_of is None or (y and y < as_of)]
+            row.update(verify_pair(row["proposition"], p["title"], text, extra) if text
+                       else {"certified": "no_text", "quote": ""})
+        as_of = self._as_of
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(check, jobs))
+        for row in jobs:
+            cert["proposition_" + row["certified"].lower()] += 1
         return b, dict(cert)
+
+    def text(self, doc: str) -> str | None:
+        off = self.text_off.get(doc)
+        if off is None:
+            return None
+        with open(paths.INTERIM / "case_text.jsonl", "rb") as fh:
+            fh.seek(off)
+            return json.loads(fh.readline())["text"]
 
 
 if __name__ == "__main__":
