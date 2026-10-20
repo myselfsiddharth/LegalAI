@@ -1,0 +1,35 @@
+{
+ "grounded": {
+  "pairs": 473,
+  "outcomes": {
+   "SUPPORTED": 392,
+   "NOT_SUPPORTED": 19,
+   "UNCLEAR": 5,
+   "PARTIAL": 29,
+   "quote_failed": 15,
+   "unparsed": 13
+  },
+  "checked": 460,
+  "supported_share_of_checked": 0.8522,
+  "supported_or_partial_of_checked": 0.9152,
+  "not_supported_of_checked": 0.0413,
+  "supported_share_of_all_cited": 0.8288
+ },
+ "closed": {
+  "pairs": 713,
+  "outcomes": {
+   "unresolved": 593,
+   "UNCLEAR": 19,
+   "NOT_SUPPORTED": 63,
+   "SUPPORTED": 18,
+   "PARTIAL": 11,
+   "unparsed": 6,
+   "quote_failed": 3
+  },
+  "checked": 114,
+  "supported_share_of_checked": 0.1579,
+  "supported_or_partial_of_checked": 0.2544,
+  "not_supported_of_checked": 0.5526,
+  "supported_share_of_all_cited": 0.0252
+ }
+}
