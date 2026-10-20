@@ -76,10 +76,22 @@ the same model and training. §\ref{sec:s4gold} checks the element layer's verdi
 AI reviewer: positive verdicts agree 80\% of the time, defeat verdicts under half, and part of that
 weakness traces to court conclusions that extraction recorded as bare facts.
 
+\textbf{Fourth}, §\ref{sec:product} turns the authority layer into a research tool for lawyers and
+evaluates it on what a lawyer actually has --- a client's account, with no court history, statute
+numbers or case names --- for 93 held-out cases. Statutes reach R@10 0.380 against a 0.197 prior;
+precedents 0.18--0.22 against the court's own citations, a ceiling that roughly ten interventions
+(five reranker models, a three-times-larger corpus, hypothetical court reasoning, a citation-context
+index) did not move. Judged blind for usefulness instead, 72\% of the reranked top-10 are relevant
+against 49\% before reranking, and most useful precedents were not ones the court cited. The decisive
+result is about trust: asked to brief from memory, an open model's citations are real \emph{and}
+support what they are cited for only 2.5\% of the time; with retrieval, existence certification and
+proposition-level verification against the judgment, 82.9\%.
+
 Neither critique is new to the literature, and §\ref{sec:prior} positions both against verified
-prior work. What is defensibly ours is methodological, and §\ref{sec:prior} says which parts. Three
-constructive results stand alongside: statute prediction at $1.9\times$ the strongest baseline,
-precedent retrieval at $7.4\times$ a popularity control, and a faithfulness-tested trace mechanism.
+prior work. What is defensibly ours is methodological, and §\ref{sec:prior} says which parts.
+Constructive results stand alongside: certified, holding-verified research briefs (§\ref{sec:propcert}),
+precedent retrieval far above a popularity control, statute prediction from client accounts, and a
+faithfulness-tested trace mechanism.
 Every number here is read from a file under \code{experiments/}.
 \end{abstract}
 
@@ -461,6 +473,18 @@ Canonical atoms & 0.109 & 0.161 & 0.464 \\
 \textbf{Micro-F1 0.173 against 0.093 --- $1.9\times$ the strongest baseline}, with the copy control
 at zero by construction. A real positive result, and note the ordering recurs: raw text $>$ extracted
 facts $>$ canonical atoms.
+
+\paragraph{Correction after a normaliser fix} Three bugs in \code{normalize.py} produced wrong labels
+rather than none: roman-numeral CPC Orders were invisible (``Order XXI Rule 90'' became \code{CPC:90},
+colliding with Section 90), Orders and Rules carried no prefix (``Order 21'' became \code{CPC:21}, the
+same label as Section 21), and an Act named \emph{before} its provision was ignored (``Limitation
+Act, Article 65'' became a Constitution article). With orders labelled \code{CPC:O21R90}, bare
+\emph{Rule N} left unresolved rather than guessed, and nine tests, spurious low-numbered CPC
+``sections'' fall from 6,257 to 2,008 and labels change for 2,155 of 6,954 cases. The novel-provision
+label space shrinks from \textbf{46 to 15}: many ``novel'' provisions were misparsed Orders and Rules.
+Masked text now scores micro-F1 0.182 against 0.069 for the best baseline ($2.6\times$), but with about
+0.3 such provisions per case the task is too thin to carry a headline. The product instead predicts
+every provision the court relied on, from a client's story (§\ref{sec:product}).
 
 %==============================================================================
 \section{Precedents \spec{9.3}}\label{sec:precedents}
@@ -1250,15 +1274,16 @@ spot, not the true rate. S4's defeat half is largely a restatement of courts' co
 Two more arms on the same pairs:
 
 \begin{center}
-\begin{tabular}{@{}lrrrr@{}}
+{\small
+\begin{tabular}{@{}p{5.6cm}rp{2.2cm}p{1.8cm}p{1.6cm}@{}}
 \toprule
-& \textbf{NOT\_SAT} & \textbf{of which quote FINDING/LAW} & \textbf{gold agreement} & \textbf{gold NOT prec.} \\
+& \textbf{NOT\_SAT} & \textbf{quoting FINDING/ LAW} & \textbf{gold agree.} & \textbf{gold NOT prec.} \\
 \midrule
 original & 1,481 & 766 (52\%) & 71.5\% & 16/43 \\
 \code{typed}: FINDING/LAW tagged, prompt v4 forbids quoting them & 1,094 & 589 (54\%) & 74.2\% & 17/39 \\
 \code{exclude\_typed}: FINDING/LAW removed & 590 & 0 & 68.7\% & 8/19 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{center}
 
 \textbf{The model does not obey the tag for defeat verdicts}: under a prompt that forbids it, 54\% of
@@ -1368,6 +1393,216 @@ essentially reproducing the reported 78\%; on facts and arguments alone the same
 
 That experiment is the one above: a fine-tuned transformer on masked text reached 0.695, not
 0.75, so the ceiling claim survives the objection it was most exposed to.
+
+\section{From research to a tool for litigators}\label{sec:product}
+
+After the measurements above, the project's direction changed: the aim is a research tool for
+\emph{lawyers}, not a win/lose predictor, because facts-only outcome prediction tops out near 0.70
+AUROC under every model tried (§\ref{sec:can78}) while the authority layer clearly works. Code lives in
+\code{product/}; \code{product/pipeline.py} is the single entry point and \code{product/app.py} the
+interface. This section reports how good it is on the input a lawyer actually has.
+
+\subsection{Evaluating on a client's story, not a judgment}\label{sec:narratives}
+
+Every earlier experiment fed the system text from a decided judgment. A lawyer receives a client's
+account. \code{product/client\_narratives.py} retells 115 held-out \code{forum\_heldout} test cases
+(each with $\geq$3 reachable cited precedents and a statute target) as a first meeting with a lawyer:
+first person, events, documents, money, what the other side says --- and \textbf{no court history, no
+statute or section numbers, no case names, no legal conclusions}. A leakage gate refuses any narrative
+that names a provision, a court proceeding or a case (one retry, then exclusion): \textbf{93 clean, 22
+excluded}, mostly for mentioning ``the court''. Every number in this section is on those 93
+narratives, against what the court actually did.
+
+\subsection{The pipeline, step by step}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{4.1cm}p{5.6cm}p{3.6cm}@{}}
+\toprule
+\textbf{Step} & \textbf{Metric} & \textbf{Result} \\
+\midrule
+Issue memo (issues, claims, doctrines) & case names leaked from memory & 0 / 93 \\
+ & provisions named in the memo that the court relied on & 21\% --- never shown unverified \\
+Statutes (kNN vote over 25 nearest decided cases) & R@10 of the court's provisions & \textbf{0.380} (prior 0.197) \\
+Precedents, first stage (full-text BM25 + dense) & R@10 / R@50 & 0.173 / 0.363 \\
+Precedents, LLM rerank over case cards & R@10 / MRR & \textbf{0.18--0.22} / 0.368 \\
+\emph{reference: the judgment's own facts} & R@10 & \emph{0.290} \\
+\emph{popularity control} & R@10 & \emph{$\approx$0.03} \\
+Good law (treatment of each precedent) & OVERRULED labels correct (hand check) & $\approx$85--92\% \\
+Elements on the narrative & fabricated support & 2.1\% \\
+Brief: issues, both sides & authorities certified real & 613 / 613 \\
+Brief: proposition per authority & holding verified against the judgment & \textbf{85\%} of checked \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/}. All on the 93 held-out client narratives.}
+\end{center}
+
+\paragraph{How the precedent figure was reached} Retrieving with the narrative alone gives R@10 0.131.
+An issue-spotting memo written first (\code{issue\_memo.v1}) lifts it to 0.148; indexing every
+candidate's \emph{full} judgment --- legitimate, since precedents are decided cases --- to 0.173.
+An LLM reranker that reads a ``case card'' per candidate (dispute, issues decided, holdings,
+provisions; written from the judgment's opening and closing) first measured $0.173\rightarrow0.215$
+($+0.042$ $[+0.012, +0.073]$). Rebuilt independently from scratch (§\ref{sec:product-neg}) the same
+recipe gave $0.165\rightarrow0.183$; the intervals overlap, so the honest statement is
+\textbf{0.18--0.22}.
+
+\paragraph{Cards rerank; they must not retrieve} Adding BM25 and dense search over the cards lifts the
+first stage ($0.173\rightarrow0.191$) yet drops the final result to $0.192$ (union of both lists:
+$0.186$). The card retrievers add candidates whose cards resemble the issues, and the reranker judges
+by the same cards: two stages sharing one representation make correlated errors. The same trap
+reappears in §\ref{sec:relevance}.
+
+\subsection{What did not move court-cited recall}\label{sec:product-neg}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{7.2cm}rr@{}}
+\toprule
+\textbf{Intervention} & \textbf{R@10} & \textbf{vs current} \\
+\midrule
+Reranker models (30-case pilot; current qwen3-235b: 0.224) & & \\
+\quad glm-5-3 / deepseek-v4-flash / gpt-oss-120b / minimax-m3 & 0.212 / 0.206 / 0.201 / 0.186 & all lower \\
+\quad score-averaging ensembles of 2--3 models & $\leq$0.214 & n.s. \\
+All 26,638 SC judgments instead of 6,954 land cases (first stage) & 0.147 vs 0.144 & $+0.003$ n.s. \\
+Hypothetical court reasoning as the query (HyDE) & 0.158 & $-0.015$ n.s. \\
+Story + memo + hypothetical reasoning & 0.154 & $-0.019$ sig. \\
+``Cited-for'' index of later courts' citing passages & 0.072 & $-0.101$ \\
+Citing passages added to the reranker's cards & 0.219 & $+0.004$ n.s. \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/rerank\_*.json}, \code{eval\_all*.json},
+\code{court\_search.json}, \code{rerank\_signals.json}.}
+\end{center}
+
+The bigger corpus makes 28\% more cited precedents reachable ($652\rightarrow837$) but retrieval finds
+none of them: non-land Supreme Court authority is cited for general propositions --- procedure,
+limitation, constitutional principle --- not for factual similarity. The hypothetical reasoning reads
+like a treatise and loses the facts that link a dispute to its precedents. Cited-for profiles are thin:
+median \emph{one} earlier citing passage per target, each a 1,600-character window naming several
+cases. Two operational findings: one reranker model hung for 13 h 41 m at 0\% CPU because the HTTP
+client's timeout bounds reads between bytes, not the request (a hard wall-clock deadline now wraps
+every call); and a large reasoning model lost 1,320 of 1,500 scores to a 90-second timeout it could
+not meet. \textbf{Under roughly ten interventions court-cited R@10 stays at 0.18--0.22}: the ceiling
+belongs to the measurement, not the method.
+
+\subsection{Is court-cited recall the right measure?}\label{sec:relevance}
+
+Only about 54\% of what courts cite in these cases is in the land corpus at all, and a court cites a
+small, idiosyncratic subset of the useful law. So usefulness was judged directly. For 15 held-out
+cases, the product's reranked top-10, the first-stage top-10 and every reachable precedent the court
+cited were pooled, deduplicated and shuffled, and each of \textbf{311 precedents} was rated 0--3 for
+usefulness to the client, blind to its source.
+
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Set} & \textbf{n} & \textbf{relevant ($\geq$2)} & \textbf{on point (3)} \\
+\midrule
+Product top-10 (reranked) & 150 & \textbf{72.0\%} & 30.0\% \\
+First-stage top-10 & 150 & 49.3\% & 18.0\% \\
+Precedents the court cited & 84 & 58.3\% & 36.9\% \\
+\bottomrule
+\end{tabular}
+\captionof{table}{\code{product/experiments/relevance\_judgments.json}; the rating sheet is
+\code{relevance\_judge\_sheet.txt}.}
+\end{center}
+
+The reranker adds $+0.227$ $[+0.120, +0.333]$ precision of useful precedents, and of the 108 judged
+useful in the product's top-10 \textbf{only 18 were cited by the court}. \textbf{Caveats}: the rater is
+an AI model (claude-opus-5-5), not a lawyer, and it read the same case cards the reranker scores ---
+a shared representation that may inflate agreement. The court-cited set scoring 58\% is the
+calibration point. A lawyer's ratings of the same sheet would settle it.
+
+\subsection{Good law}
+
+The signed citation graph was deleted with the legacy pipeline and rebuilt.
+\code{product/treatment.py} locates each citation of a corpus case in the citing judgment by its anchor
+text and classifies the treatment from the surrounding passage (FOLLOWED / DISTINGUISHED / OVERRULED /
+DOUBTED / REFERRED) with a verbatim-quote gate; 7,751 citations located after recovering 1,216 citing
+judgments from their PDFs. Spot checks found the model \textbf{inverts direction on OVERRULED} --- ``X
+was overruled in Y'' marked Y overruled --- in about half of cases (15/30, then 13/24 with an explicit
+rule in the prompt). A second, single-question pass --- \code{treatment\_direction.py} asks only ``is
+the TARGET the decision that was overruled?'' --- removed the inversions: kept OVERRULED labels are $\approx$12/13
+right. As a ranking signal good law does nothing (followed-count tie-break $-0.007$ n.s.); its value
+is display and safety --- 35\% of top-10 precedents carry a recorded treatment.
+
+\subsection{Certified briefs}
+
+\code{product/brief.py} writes the lawyer-facing brief: 2--4 issues, the best argument for each side,
+authorities, provisions, quoted facts and the gaps to fill. In the \emph{grounded} arm the model may
+cite only the top-8 reranked precedents (as P1\ldots P8) and the predicted provisions; in the
+\emph{closed-book} arm it cites from memory. Every authority is checked mechanically.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{Grounded} & \textbf{Closed-book} \\
+\midrule
+Issues argued on both sides & 367/367 & 365/365 \\
+Authorities that are real, retrievable judgments & \textbf{613/613} & 351/750 exist (46.8\%) \\
+Cited names matching no SC judgment at all & 0 & \textbf{342 (45.6\%)} \\
+Facts quoted verbatim from the story & 378/388 & 350/365 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{92 held-out narratives. Closed-book names checked against all 26,638 SC judgment
+titles at any date (\code{closed\_book\_check.py}); 45.6\% is an upper bound on fabrication, since a few
+real judgments are missing from the corpus.}
+\end{center}
+
+Two matcher bugs were found by reading the matches rather than trusting the rate: a one-sided token
+match certified ``Royappa v.\ State of Tamil Nadu'' as an unrelated Tamil Nadu case (both sides of a name
+must now match, and generic state and surname words cannot carry a match), and the citation tail ``AIR
+1978 SC 597'' survived as a party word, so \emph{Maneka Gandhi v.\ Union of India} matched nothing.
+
+\subsection{Proposition-level certification}\label{sec:propcert}
+
+Existence certification stops invented cases. The failure that gets lawyers sanctioned is subtler: a
+\emph{real} case cited for something it does not hold. The brief now states, for every authority, the
+proposition it is cited for, and \code{product/proposition\_check.py} verifies each pair against the
+judgment itself: the four passages of that judgment that best match the proposition plus up to two
+earlier citing passages, judged by a verifier from a \emph{different} model family (glm-5-3) than the
+writer (qwen3); SUPPORTED or PARTIAL counts only with a verbatim quote found in that evidence.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{Grounded} & \textbf{Closed-book} \\
+\midrule
+(case, proposition) pairs & 473 & 713 \\
+Checkable (case resolves to one real judgment) & 460 & 114 \\
+Judgment supports the proposition & \textbf{85.2\%} & 15.8\% \\
+\quad including partial support & 91.5\% & 25.4\% \\
+Judgment does not support it & 4.1\% & 55.3\%$^{*}$ \\
+\textbf{Real \emph{and} verified, as a share of all citations} & \textbf{82.9\%} & \textbf{2.5\%} \\
+\bottomrule
+\end{tabular}
+\captionof{table}{\code{product/experiments/proposition\_check.json}. $^{*}$About half of the sampled
+closed-book ``not supported'' cases are the name matcher resolving to the wrong real judgment, so the
+true misattribution rate among real cases is nearer 25--30\%.}
+\end{center}
+
+\paragraph{Hand check} Of 8 sampled grounded ``supported'' verdicts, about 6 are right and 2 lenient (a
+quote that is counsel's argument; a quote supporting a neighbouring point). The grounded ``not
+supported'' verdicts mix real catches with verifier misses: one brief claimed \emph{Udai Ram Sharma}
+upheld a validation law when it struck it down. Closed-book misattributions are real cases cited for
+the wrong rule --- \emph{Gurbux Singh v.\ Bhooralal} for res judicata (it is an Order 2 Rule 2
+case), \emph{P.\ Mohanraj} for criminal cheating.
+
+\begin{tcolorbox}[plainbox,title={The product claim}]
+Asked to brief from memory, a strong open model produces citations that are both real \emph{and}
+supportive of what it claims \textbf{2.5\%} of the time. With retrieval, existence certification and
+holding verification, \textbf{82.9\%} --- and the remainder are flagged to the lawyer, not hidden.
+\end{tcolorbox}
+
+The check runs in the live pipeline: every authority shows ``cited for \ldots'' with a supported /
+partly / not supported / could-not-confirm mark and its quote, in the app and in the Word export.
+
+\subsection{Limits}
+
+No lawyer has evaluated any output: every quality figure is either overlap with the court's own list or
+agreement with an AI rater or verifier. The verifier is lenient in roughly one sampled case in four.
+Coverage is Supreme Court only; High Court judgments --- most of the unreachable 46\% --- need a data
+source with acceptable terms. A brief takes about 80 seconds.
 
 \section{Prior art, and what is actually ours}\label{sec:prior}
 
@@ -1573,6 +1808,20 @@ one that crashes.
 \toprule
 \textbf{Belief} & \textbf{What the measurement said} \\
 \midrule
+``The reranked product reaches R@10 0.215.''
+ & \textbf{Optimistic.} Rebuilt from scratch the same recipe gave 0.183; the intervals overlap. Report
+   0.18--0.22 (§\ref{sec:product}). \\
+``Statute prediction runs at $1.9\times$ the strongest baseline.''
+ & \textbf{Partly an artefact.} Misparsed CPC Orders inflated the novel-provision labels; after the
+   normaliser fix the space is 15 provisions, too thin to headline (§\ref{sec:statutes}). \\
+``More of the corpus will find more of what courts cite.''
+ & \textbf{No.} 26,638 judgments make 28\% more targets reachable and retrieve none of them
+   (§\ref{sec:product-neg}). \\
+``A better reranker model will lift precedent recall.''
+ & \textbf{No.} Five strong models and their ensembles plateau at 0.19--0.22 on identical candidates. \\
+``If a case is real, citing it is safe.''
+ & \textbf{No.} Even real cases cited from memory are often cited for a rule they do not hold
+   (§\ref{sec:propcert}). \\
 ``The last-512 window is clean, so its advantage shows the court's \emph{reasoning} carries the
 signal.''
  & \textbf{Wrong, and this project asserted it before testing it.} The advantage vanishes once the
@@ -1673,6 +1922,13 @@ and is reported as such. A human pass remains the one thing that would turn S4's
 plausible into measured. The second gap this paragraph used to record --- that nothing was
 fine-tuned --- is closed (§\ref{sec:can78}).
 
+\paragraph{B7 --- no lawyer has evaluated the product} The 311-precedent relevance sheet and the
+proposition verdicts are ready for a practising lawyer to rate; until then every quality figure in
+§\ref{sec:product} is court overlap or AI agreement.
+
+\paragraph{B8 --- High Court coverage} Most of the 46\% of cited authority outside the corpus is High
+Court law. It needs a source whose terms permit use; no scraping has been done.
+
 \paragraph{Other open items}
 \begin{itemize}
 \item \textbf{What the cue scrub cannot separate.} \code{w0\_scrubbed} (0.775) and
@@ -1735,6 +1991,12 @@ default if one is missing, so a stale figure cannot be produced silently.
 \midrule
 \code{writeup/} & \textbf{This report} and \code{LexGraph\_Explained.tex}, the plain-language
   companion. The only documentation in the repository. \\
+\code{product/} & The lawyer tool: \code{pipeline.py} (one call from a client's story to a certified
+  brief), \code{app.py} (Streamlit), \code{export.py} (Word), and every evaluation in §\ref{sec:product}:
+  client narratives, issue memos, case cards, reranking, treatments and direction checks, briefs,
+  closed-book checks, proposition verification, the relevance study, the full-corpus build. \\
+\code{ft/} & Fine-tuning (InLegalBERT); \code{ft\_masked\_summary.json} is the three-seed record. \\
+\code{v2/} & The element-centric rebuild (§\ref{sec:v2}). \\
 \code{src/data/} & Adapter, labels, masking, segmentation, splits, ontology conversion,
   \code{corpus\_wide.py}. \\
 \code{src/extract/} & Fact and claim extraction, canonicalisation, vocabulary. \\
