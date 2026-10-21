@@ -1,0 +1,84 @@
+{
+ "n": 60,
+ "gold": {
+  "N": 14,
+  "S": 37,
+  "P": 9
+ },
+ "annotator": "AI (Claude), blind to verifier verdicts",
+ "v1": {
+  "certified": 35,
+  "true_cert": 35,
+  "false_cert": 0,
+  "missed_support": 11,
+  "missed_full_support": 9,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.761
+ },
+ "v2_glm-5-3": {
+  "certified": 42,
+  "true_cert": 42,
+  "false_cert": 0,
+  "missed_support": 4,
+  "missed_full_support": 1,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.913
+ },
+ "v2_gpt-oss-120b": {
+  "certified": 34,
+  "true_cert": 34,
+  "false_cert": 0,
+  "missed_support": 12,
+  "missed_full_support": 9,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.739
+ },
+ "v2_both_must_certify": {
+  "certified": 32,
+  "true_cert": 32,
+  "false_cert": 0,
+  "missed_support": 14,
+  "missed_full_support": 10,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.696
+ },
+ "v2_either_may_certify": {
+  "certified": 44,
+  "true_cert": 44,
+  "false_cert": 0,
+  "missed_support": 2,
+  "missed_full_support": 0,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.957
+ },
+ "v2_primary_with_rescue (product rule)": {
+  "certified": 44,
+  "true_cert": 44,
+  "false_cert": 0,
+  "missed_support": 2,
+  "missed_full_support": 0,
+  "correct_refusal": 14,
+  "precision": 1.0,
+  "recall": 0.957
+ },
+ "refusal_reasons": {
+  "glm-5-3": {
+   "NOT_SUPPORTED": 14,
+   "SUPPORTED": 35,
+   "not_judgment_passage": 1,
+   "unparsed": 3,
+   "PARTIAL": 7
+  },
+  "gpt-oss-120b": {
+   "NOT_SUPPORTED": 17,
+   "SUPPORTED": 34,
+   "quote_failed": 7,
+   "unparsed": 2
+  }
+ }
+}

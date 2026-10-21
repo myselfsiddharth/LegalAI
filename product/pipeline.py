@@ -13,9 +13,11 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
   4. good law            treatments by later courts (direction-checked), as of the query date
   5. statutes            kNN vote over the 25 most similar decided cases
   6. elements            S4 (element_satisfy.v2) on the narrative's sentences
-  7. brief               brief.v2, citing only P1..P8 -- each with the proposition it is cited for
-  7b. propositions        every (precedent, proposition) checked against the judgment by a different
-                         model family (glm-5-3), supported only with a verbatim quote
+  7. brief               verify first, then write (guided_brief.plan_verify_write): prop_plan.v1 decides
+                         the propositions (both sides) and candidate holdings from P1..P12; each holding
+                         is checked against the judgment by verifier_v2 (glm-5-3, court's own words, 8
+                         passages, gpt-oss-120b rescue); brief.v4 is written only from the survivors.
+                         (Until 2026-10-21: brief.v2 over P1..P8, then verify_pair v1 after writing.)
   8. certification       every precedent id, quoted fact and provision checked mechanically
 
 `as_of_year` restricts every authority to cases decided before that year (evaluation); `exclude`
@@ -37,7 +39,8 @@ from src.authorities.precedent_retrieve import rrf
 from src.authorities.retrieval import BM25Index, scrub_citations
 from src.llm import client
 from product.brief import norm
-from product.proposition_check import Brief, verify_pair
+from product.guided_brief import plan_verify_write
+from product.verifier_v2 import ACCEPT, verify_pair_v2
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
 from product.rerank import score_batch
@@ -45,7 +48,7 @@ from product.rerank import score_batch
 P = paths.ROOT / "product"
 IDX = P / "index"
 MODEL = "qwen3-235b-a22b-instruct-2507"
-TOP_RERANK, TOP_BRIEF, TOP_STAT, K_NN = 50, 8, 10, 25
+TOP_RERANK, TOP_BRIEF, TOP_STAT, K_NN = 50, 12, 10, 25
 
 
 class LexGraph:
@@ -215,55 +218,58 @@ class LexGraph:
                                      "relevance": sc.get(d)} for d in ranked[TOP_BRIEF:20]]}
 
     def _brief(self, narrative: str, m: dict, prec: list, provisions: list) -> tuple[dict | None, dict]:
-        def status_line(g):
-            if g["status"] == "UNKNOWN":
-                return "no later treatment recorded"
-            return f"{g['status']} (followed {g['followed']}x)" if g["status"] == "GOOD" else g["status"]
-        plist = "\n\n".join(
-            f"{p['id']}. {p['title']}\n   Treatment by later courts: {status_line(p['good_law'])}\n"
-            f"   Decided: {'; '.join(p['card']['issues_decided'])}\n   Holdings: {'; '.join(p['card']['holdings'])}"
-            for p in prec if p["card"])
-        body = (f"## CLIENT'S STORY\n\n{narrative}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}\n"
-                f"Claims: {'; '.join(m['claims'])}\n\n## PRECEDENTS\n\n{plist}\n\n## PROVISIONS\n\n"
-                + ", ".join(provisions))
-        res = client.complete([{"role": "system", "content": client.load_prompt("brief.v2")},
-                               {"role": "user", "content": body}],
-                              model=MODEL, json_schema=Brief, prompt_id="brief.v2", max_tokens=3000)
-        if not res.ok or res.parsed is None:
-            return None, {"error": "brief failed"}
-        b = res.parsed.model_dump()
+        """Verify first, then write (guided_brief.plan_verify_write): plan the propositions, check each
+        candidate holding against the judgment with verifier_v2, write brief.v4 from the survivors only.
+        Rows keep the shape the app and the Word export read: `ref` is the precedent's P-id, `certified`
+        the verdict, `proposition` the verified holding (locked -- the writer cannot reword it)."""
+        as_of = self._as_of
         byid = {p["id"]: p for p in prec}
+        bydoc = {p["doc_id"]: p for p in prec}
+        head = (f"## CLIENT'S STORY\n\n{narrative}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}\n"
+                f"Claims: {'; '.join(m['claims'])}")
+
+        def verify(doc, holding):
+            text = self.text(doc)
+            if not text:
+                return {"certified": "no_text", "quote": ""}
+            extra = [t for y, t in self.later.get(doc, []) if as_of is None or (y and y < as_of)]
+            return verify_pair_v2(holding, bydoc[doc]["title"], text, extra)
+        items = [(p["doc_id"], p["title"], p["card"]) for p in prec if p["card"]]
+        ref_of = {p["doc_id"]: p["id"] for p in prec}   # planner numbers carded items only; map back by doc
+        r = plan_verify_write(head, items, verify, provisions)
+        if r["status"] != "ok":
+            return None, {"error": f"brief {r['status']}"}
+        b = r["brief"]
         nn = norm(narrative)
         cert = Counter()
-        jobs = []
         for iss in b["issues"]:
             iss["precedents_checked"] = []
             for x in iss["precedents"]:
-                ref = (x.get("id") or "").strip()
-                row = {"ref": ref, "certified": ref in byid, "proposition": x.get("proposition", "")}
+                if x["certified"]:
+                    row = {"ref": ref_of[x["doc"]], "certified": x["verdict"], "proposition": x["holding"], "quote": x["quote"]}
+                else:
+                    row = {"ref": x["id"], "certified": False, "proposition": ""}
                 iss["precedents_checked"].append(row)
-                if row["certified"]:
-                    jobs.append(row)
-            iss["precedents"] = [r["ref"] for r in iss["precedents_checked"]]
+            iss["precedents"] = [r_["ref"] for r_ in iss["precedents_checked"]]
             iss["facts_checked"] = [{"quote": f, "verbatim": len(norm(f)) > 15 and norm(f) in nn} for f in iss["facts"]]
             iss["provisions_checked"] = [{"label": s, "predicted": s.strip() in provisions} for s in iss["provisions"]]
             for x in iss["precedents_checked"]:
-                cert["precedent_ok" if x["certified"] else "precedent_refused"] += 1
+                cert["precedent_ok" if x["certified"] and x["ref"] in byid else "precedent_refused"] += 1
+                if x["certified"]:
+                    cert["proposition_" + str(x["certified"]).lower()] += 1
             for x in iss["facts_checked"]:
                 cert["fact_ok" if x["verbatim"] else "fact_refused"] += 1
             for x in iss["provisions_checked"]:
                 cert["provision_ok" if x["predicted"] else "provision_unverified"] += 1
-        def check(row):
-            p = byid[row["ref"]]
-            text = self.text(p["doc_id"])
-            extra = [t for y, t in self.later.get(p["doc_id"], []) if as_of is None or (y and y < as_of)]
-            row.update(verify_pair(row["proposition"], p["title"], text, extra) if text
-                       else {"certified": "no_text", "quote": ""})
-        as_of = self._as_of
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            list(pool.map(check, jobs))
-        for row in jobs:
-            cert["proposition_" + row["certified"].lower()] += 1
+        # what verification removed before writing, and what it left without authority
+        cert["holdings_proposed"] = len(r["checks"])
+        cert["holdings_refused"] = sum(1 for ch in r["checks"] if ch.get("certified") not in ACCEPT)
+        adoc = {a["id"]: a["doc"] for a in r["authorities"]}
+        b["propositions"] = [{**pr, "authorities": [ref_of[adoc[aid]] for aid in pr["authorities"]]}
+                             for pr in r["propositions"]]
+        b["refused_holdings"] = [{"ref": ref_of.get(ch.get("doc"), ch.get("id")), "holding": ch["holding"],
+                                  "why": ch.get("certified")}
+                                 for ch in r["checks"] if ch.get("certified") not in ACCEPT]
         return b, dict(cert)
 
     def text(self, doc: str) -> str | None:

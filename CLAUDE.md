@@ -66,6 +66,15 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | good law (`treatment.py` + direction check) | OVERRULED precision (hand) | ~85-92%; 7,751 citations located |
 | brief, grounded | authorities certified | 613/613; 15.5% were cited by the court |
 | brief, closed-book | cited cases matching no SC judgment | 45.6% (upper bound on fabrication) |
+| verifier v2 (2026-10-21) | recall on 60-pair blind AI gold set / false certs | 0.957 / 0 (v1 0.761 / 0) |
+| brief v2 re-checked with verifier v2 | citations verified | 95.6% (v1 said 82.9%) |
+| brief, verify first then write (live since 10-21) | certified authorities per brief | 6.08 (v2: 4.33); 6.6% propositions left as gaps |
+| ... same, audit of 20 certifications | unsupported / overclaimed | 2 / 3 -- verifier precision on planner holdings is open (B9) |
+| cross-encoder trained on SC citations (Sol, 3 seeds) | R@10 on narratives | 0.122 vs LLM 0.215; +0.04 over BM25 in distribution -- does not transfer |
+
+Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
+8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and
+transformers 5 rejects torch 2.4), account `class_cse57382398fall2026`, qos `class`. See `sol/README.md`.
 
 Rules learned building it: **cards rerank, they must not retrieve** (card retrievers + card reranker =
 correlated errors, 0.215 -> 0.192); memo-named provisions are right only 21% -- never show them

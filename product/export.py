@@ -68,10 +68,25 @@ def to_docx(out: dict, story: str, matter: str = "") -> bytes:
         for x in iss.get("facts_checked", []):
             doc.add_paragraph(("Verbatim: " if x["verbatim"] else "NOT in the account: ") + f"“{x['quote']}”",
                               style="List Bullet")
+    if b.get("propositions"):
+        doc.add_heading("What the brief had to establish", level=2)
+        for pr in b["propositions"]:
+            side = "Opponent" if pr["side"].lower().startswith("opp") else "Client"
+            if pr["authorities"]:
+                names = "; ".join(prec[a]["title"] for a in pr["authorities"] if a in prec)
+                doc.add_paragraph(f"{side}: {pr['proposition']} -- verified authority: {names}", style="List Bullet")
+            else:
+                doc.add_paragraph(f"{side}: {pr['proposition']} -- NO verified authority among the retrieved "
+                                  f"precedents; research further before relying on it", style="List Bullet")
     if b.get("gaps"):
         doc.add_heading("Before advising, obtain", level=2)
         for g in b["gaps"]:
             doc.add_paragraph(g, style="List Bullet")
+    if b.get("refused_holdings"):
+        doc.add_heading("Holdings refused by verification (not relied on above)", level=2)
+        for x in b["refused_holdings"]:
+            t = prec[x["ref"]]["title"] if x["ref"] in prec else x["ref"]
+            doc.add_paragraph(f"{t} -- proposed for: {x['holding']} [{x['why']}]", style="List Bullet")
 
     doc.add_heading("Precedents considered", level=2)
     for pp in out["precedents"]:

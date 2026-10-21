@@ -61,3 +61,6 @@ product/data/*_pre_normfix.*
 product/data/treatments_v1.jsonl
 product/data/corpus_all.jsonl
 product/matters/
+
+# Sol training pairs: 50MB, rebuilt by `python -m sol.build_pairs`
+sol/data/

@@ -94,8 +94,13 @@ if out:
     c = st.columns(5)
     sup = cert.get("proposition_supported", 0) + cert.get("proposition_partial", 0)
     tot = sum(v for k, v in cert.items() if k.startswith("proposition_"))
-    c[4].metric("Holdings verified", f"{sup}/{tot}", help="Each case's cited proposition checked against "
-                "the judgment itself; supported only with a verbatim quote")
+    if "holdings_proposed" in cert:   # verify-first brief: holdings were checked BEFORE the brief was written
+        c[4].metric("Holdings verified", f"{cert['holdings_proposed'] - cert['holdings_refused']}/{cert['holdings_proposed']}",
+                    help="Every candidate holding was checked against the judgment's own text before writing; "
+                         "only the Court's own words certify, and refused holdings never reach the brief")
+    else:                             # matters saved before 2026-10-21 (write first, check after)
+        c[4].metric("Holdings verified", f"{sup}/{tot}", help="Each case's cited proposition checked against "
+                    "the judgment itself; supported only with a verbatim quote")
     c[0].metric("Precedents certified", f"{cert.get('precedent_ok', 0)}/{cert.get('precedent_ok', 0) + cert.get('precedent_refused', 0)}")
     c[1].metric("Facts quoted verbatim", f"{cert.get('fact_ok', 0)}/{cert.get('fact_ok', 0) + cert.get('fact_refused', 0)}")
     c[2].metric("Provisions from prediction", f"{cert.get('provision_ok', 0)}/{cert.get('provision_ok', 0) + cert.get('provision_unverified', 0)}")
@@ -147,10 +152,25 @@ if out:
                             for x in iss["provisions_checked"]))
                     for x in iss.get("facts_checked", []):
                         st.caption(("✅ " if x["verbatim"] else "❌ not in the story: ") + f"“{x['quote']}”")
+            if b.get("propositions"):
+                st.subheader("What the brief had to establish")
+                for pr in b["propositions"]:
+                    side = "Opponent" if pr["side"].lower().startswith("opp") else "Client"
+                    if pr["authorities"]:
+                        names = ", ".join(prec[a]["title"] for a in pr["authorities"] if a in prec)
+                        st.markdown(f"✅ **{side}:** {pr['proposition']}  \n  _verified authority:_ {names}")
+                    else:
+                        st.markdown(f"⚠️ **{side}:** {pr['proposition']}  \n  _no verified authority among the "
+                                    f"retrieved precedents -- research further before relying on it_")
             if b.get("gaps"):
                 st.subheader("Before advising, obtain")
                 for g in b["gaps"]:
                     st.markdown(f"- {g}")
+            if b.get("refused_holdings"):
+                with st.expander(f"Holdings refused by verification ({len(b['refused_holdings'])}) -- never in the brief"):
+                    for x in b["refused_holdings"]:
+                        t = prec[x["ref"]]["title"] if x["ref"] in prec else x["ref"]
+                        st.markdown(f"- **{t}** — proposed for: {x['holding']}  ·  _{x['why']}_")
     with tab_p:
         court = set(ex[st.session_state["case"]]["court_cited"]) if st.session_state.get("case") else set()
         if court:

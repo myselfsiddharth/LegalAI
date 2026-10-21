@@ -87,6 +87,17 @@ result is about trust: asked to brief from memory, an open model's citations are
 support what they are cited for only 2.5\% of the time; with retrieval, existence certification and
 proposition-level verification against the judgment, 82.9\%.
 
+Three later results (§\ref{sec:verifierv2}--§\ref{sec:sol}). A second verifier --- more of the judgment,
+the Court's own words only, a second model to rescue unreadable answers --- raises recall on a 60-pair
+blind gold set from 0.76 to 0.96 with no false certification on it; re-checked with it, the grounded
+briefs are 95.6\% verified. Writing the brief \emph{after} verification instead of before gives 6.1
+certified authorities per brief against 4.3 and names the 6.6\% of needed propositions that have no
+verified authority --- but an audit of its certifications finds about one in ten unsupported, so
+verifier precision on model-written holdings is open. A cross-encoder trained on 9,513 of the Court's
+own citation pairs on ASU's Sol GPU cluster beats BM25 on held-out judgments ($0.358\rightarrow0.40$)
+yet scores 0.10--0.13 on client narratives against the LLM reranker's 0.17--0.22: citation behaviour
+learned from judgments does not transfer to how a client tells the story.
+
 Neither critique is new to the literature, and §\ref{sec:prior} positions both against verified
 prior work. What is defensibly ours is methodological, and §\ref{sec:prior} says which parts.
 Constructive results stand alongside: certified, holding-verified research briefs (§\ref{sec:propcert}),
@@ -1432,6 +1443,14 @@ Good law (treatment of each precedent) & OVERRULED labels correct (hand check) &
 Elements on the narrative & fabricated support & 2.1\% \\
 Brief: issues, both sides & authorities certified real & 613 / 613 \\
 Brief: proposition per authority & holding verified against the judgment & \textbf{85\%} of checked \\
+\addlinespace
+\multicolumn{3}{@{}l}{\emph{Added 2026-10-21 (§\ref{sec:verifierv2}--§\ref{sec:sol}); the rows above are unchanged}} \\
+Verifier v2 (60-pair blind AI gold set) & recall / false certifications & \textbf{0.957} / 0 (v1: 0.761 / 0) \\
+Brief v2 re-checked with verifier v2 & citations verified & \textbf{95.6\%} (452/473) \\
+Brief, verify first then write (now live) & certified authorities per brief & \textbf{6.08} (v2: 4.33) \\
+ & propositions with no verified authority & 36 / 548 (6.6\%), shown as gaps \\
+ & certifications unsupported (audit, $n=20$) & 2 (+3 overclaimed) \\
+Cross-encoder trained on court citations (Sol) & R@10, client narratives & 0.122 (LLM reranker 0.215) \\
 \bottomrule
 \end{tabular}}
 \captionof{table}{\code{product/experiments/}. All on the 93 held-out client narratives.}
@@ -1468,10 +1487,14 @@ Hypothetical court reasoning as the query (HyDE) & 0.158 & $-0.015$ n.s. \\
 Story + memo + hypothetical reasoning & 0.154 & $-0.019$ sig. \\
 ``Cited-for'' index of later courts' citing passages & 0.072 & $-0.101$ \\
 Citing passages added to the reranker's cards & 0.219 & $+0.004$ n.s. \\
+Cross-encoder trained on court citations, alone (3 seeds; §\ref{sec:sol}) & 0.122 & $-0.093$ sig. \\
+\quad LLM reranker with the cross-encoder as tie-break & 0.199 & $-0.016$ n.s. \\
+\quad reciprocal-rank fusion of the two & 0.189 & $-0.026$ n.s. \\
 \bottomrule
 \end{tabular}}
 \captionof{table}{\code{product/experiments/rerank\_*.json}, \code{eval\_all*.json},
-\code{court\_search.json}, \code{rerank\_signals.json}.}
+\code{court\_search.json}, \code{rerank\_signals.json}; cross-encoder rows \code{sol/results/summary.json}
+(trained before 2010; all 93 cases).}
 \end{center}
 
 The bigger corpus makes 28\% more cited precedents reachable ($652\rightarrow837$) but retrieval finds
@@ -1483,7 +1506,8 @@ cases. Two operational findings: one reranker model hung for 13 h 41 m at 0\% CP
 client's timeout bounds reads between bytes, not the request (a hard wall-clock deadline now wraps
 every call); and a large reasoning model lost 1,320 of 1,500 scores to a 90-second timeout it could
 not meet. \textbf{Under roughly ten interventions court-cited R@10 stays at 0.18--0.22}: the ceiling
-belongs to the measurement, not the method.
+belongs to the measurement, not the method. An eleventh intervention --- a reranker \emph{trained} on the
+Court's own citations rather than prompted --- is §\ref{sec:sol}; it does not move it either.
 
 \subsection{Is court-cited recall the right measure?}\label{sec:relevance}
 
@@ -1515,6 +1539,7 @@ calibration point. A lawyer's ratings of the same sheet would settle it.
 
 \subsection{Good law}
 
+\begin{sloppypar}
 The signed citation graph was deleted with the legacy pipeline and rebuilt.
 \code{product/treatment.py} locates each citation of a corpus case in the citing judgment by its anchor
 text and classifies the treatment from the surrounding passage (FOLLOWED / DISTINGUISHED / OVERRULED /
@@ -1525,6 +1550,7 @@ rule in the prompt). A second, single-question pass --- \code{treatment\_directi
 the TARGET the decision that was overruled?'' --- removed the inversions: kept OVERRULED labels are $\approx$12/13
 right. As a ranking signal good law does nothing (followed-count tie-break $-0.007$ n.s.); its value
 is display and safety --- 35\% of top-10 precedents carry a recorded treatment.
+\end{sloppypar}
 
 \subsection{Certified briefs}
 
@@ -1597,10 +1623,206 @@ holding verification, \textbf{82.9\%} --- and the remainder are flagged to the l
 The check runs in the live pipeline: every authority shows ``cited for \ldots'' with a supported /
 partly / not supported / could-not-confirm mark and its quote, in the app and in the Word export.
 
+\subsection{A stronger verifier, and a gold set to measure it}\label{sec:verifierv2}
+
+\begin{sloppypar}
+\paragraph{The gold set} 60 (judgment, proposition) pairs were sampled from
+\code{proposition\_checks.jsonl} across both arms and labelled \textbf{S} (the Court's own holding
+supports it), \textbf{P} (partial: narrower, statutory recital only, or part of a compound claim) or
+\textbf{N} (not supported) by reading eight passages of each judgment, \emph{blind to the verifier's
+verdict}. The annotator is an AI model (claude-opus-5-5), not a lawyer; the file says so
+(\code{product/data/verifier\_gold.jsonl}, field \code{annotator}). Labels: 37 S, 9 P, 14 N. Lesson 11
+applies --- the gold reviewer saw eight passages, as v2 does, where v1 saw four, which is the change
+being tested.
+\end{sloppypar}
+
+\paragraph{What v1 got wrong} Scored on the gold set, v1 never certified an unsupported proposition
+(0 of 35 certifications) but \textbf{refused 11 of the 46 supported ones}, 9 of them fully supported:
+three because its quote failed the verbatim match, six because the passage stating the holding never
+reached it (five were land-acquisition holdings stated late in long judgments). This contradicts the
+earlier estimate below that v1 is ``lenient in roughly one case in four'', which came from eight
+sampled verdicts; on 60 blind pairs its error is the opposite one. Both figures are kept.
+
+\paragraph{v2} \code{product/verifier\_v2.py}, prompt \code{prop\_verify.v2}. Three changes, keeping the
+rule that nothing certifies without a checkable quote:
+\begin{itemize}
+\item \textbf{Evidence}: eight BM25 passages of the judgment instead of four. Later-court passages are
+still shown but marked, and cannot supply the certifying quote.
+\item \textbf{Voice}: the model must name who speaks the quoted words --- the Court, counsel, a lower
+court, a statute --- and only \code{court} certifies (a precedent the Court quotes and adopts counts as
+the Court). On the gold set this rule never fired; it is a safety rule, not a measured gain.
+\item \textbf{Quote}: matched against the cited passage after normalisation, tolerating OCR noise (one
+aligned block covering $\geq$92\% of the quote), and never with an ellipsis.
+\end{itemize}
+A second model from a third family (gpt-oss-120b; writer qwen3, primary verifier glm-5-3) answers the
+same prompt, and every combination was scored:
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Verifier} & \textbf{certified} & \textbf{false cert.} & \textbf{missed support} & \textbf{recall} \\
+\midrule
+v1 (4 passages, verbatim quote, glm-5-3) & 35 & 0 & 11 & 0.761 \\
+v2, glm-5-3 alone & 42 & 0 & 4 & 0.913 \\
+v2, gpt-oss-120b alone & 34 & 0 & 12 & 0.739 \\
+v2, both must certify & 32 & 0 & 14 & 0.696 \\
+v2, either may certify & 44 & 0 & 2 & 0.957 \\
+\textbf{v2, primary with rescue (product rule)} & \textbf{44} & \textbf{0} & \textbf{2} & \textbf{0.957} \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/verifier\_v2.json}; runs in
+\code{product/data/verifier\_v2\_gold\_runs.jsonl}. Re-scored with no new model calls by
+\code{verifier\_v2 --rescore}.}
+\end{center}
+
+\textbf{Requiring two models to agree costs recall and buys nothing here}: no false certification for
+it to remove. The product rule lets the second model act only when the primary's answer \emph{could not
+be checked} (no checkable quote, wrong passage, wrong voice, no parse) --- it can rescue a verdict but
+never overrule a NOT\_SUPPORTED. It matches ``either'' on this set while being structurally stricter.
+
+\paragraph{A bug the gold set caught} The first scoring gave glm-5-3 0.870 and the rescue rule 0.913.
+Two refusals on fully supported pairs were v2's own quote check: the corpus renders quotation marks as
+mis-encoded characters, one of which is ``\ldots'', and v2 refused it as an ellipsis. It now counts as
+one only when the passage itself contains none. Rescored, 0.913 and 0.957.
+
+\paragraph{The limit} 14 negatives cannot measure precision: v1 and v2 both score 0 false
+certifications, so the gold set shows the recall gain and nothing about leniency. The audit in
+§\ref{sec:guided} does.
+
+\begin{sloppypar}
+\paragraph{The grounded briefs, re-checked} The same 473 grounded citations, re-verified with v2:
+SUPPORTED 424, PARTIAL 28, NOT\_SUPPORTED 7, UNCLEAR 5, quote failed 3, unparsed 6 ---
+\textbf{95.6\% verified} against v1's 82.9\% (\code{product/data/briefs\_v2\_recheck\_v2.jsonl}). Most
+of what v1 left unverified was v1 missing support, not the brief citing wrongly.
+\end{sloppypar}
+
+\subsection{Verify first, then write}\label{sec:guided}
+
+\begin{sloppypar}
+brief.v2 writes, then checks; refused citations stay in the brief, flagged. \code{product/guided\_brief.py}
+inverts the order:
+\end{sloppypar}
+\begin{enumerate}
+\item \textbf{Plan} (\code{prop\_plan.v1}): decide the 3--6 propositions the brief must establish ---
+including those the \emph{opponent} will rely on --- and for each up to three candidate precedents from
+the reranked top 12, each with the specific holding it would be cited for.
+\item \textbf{Verify}: every (precedent, holding) through verifier v2. Only certified holdings survive,
+with the Court's words.
+\item \textbf{Write} (\code{brief.v3}; \code{brief.v4} adds provisions in the live product): the writer
+sees only the survivors, as A1, A2\ldots, each locked to its verified holding --- the holding attached
+to a citation is set in code, so the writer cannot reword it --- and propositions with no survivor
+marked UNSUPPORTED, to be stated as gaps rather than settled law.
+\end{enumerate}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{brief.v2, re-checked with v2} & \textbf{verify first (v3)} \\
+\midrule
+Briefs & 91 & 93 \\
+Citations & 473 & 711 \\
+Certified & 95.6\% & 100\% (by construction) \\
+Distinct certified authorities per brief & 4.33 & \textbf{6.08} \\
+Share of authorities the court itself cited & 17.0\% & 15.8\% \\
+Opponent propositions planned & --- & 141 of 548 \\
+Propositions left without verified authority & --- & 36 (6.6\%) \\
+Candidate holdings checked / certified & --- & 926 / 902 (97.4\%) \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/guided\_brief.json}, 93 held-out narratives, same candidate
+lists and rerank scores. v3 saw the top 12 candidates, brief.v2 the top 8; refusals among the 926:
+NOT\_SUPPORTED 6, UNCLEAR 7, quote failed 4, unparsed 6, wrong passage 1.}
+\end{center}
+
+\paragraph{Audit: ``100\% certified'' is not ``100\% right''} 97.4\% of planner-written holdings passing
+verification was too high to accept unread. Twenty certified holdings, sampled at random, were read
+against the quote that certified them (AI audit, claude-opus-5-5): \textbf{15 clean, 3 overclaimed}
+(the holding adds a point --- an arbitration agreement, case facts, a general rule --- that the quote
+does not make), \textbf{2 not shown by the quote at all} (a quote about the order of performance
+certifying ``time was of the essence''; a quote that the High Court ignored facts certifying that a
+landlady's need was bona fide). So roughly \textbf{one certification in ten is wrong}, and about one in
+four at least loose, on holdings the planner writes. The gold set could not see this: its propositions
+came from brief.v2, its negatives were few, and planner holdings are fluent restatements of case cards
+that a single on-topic sentence of the Court can appear to confirm. The fix --- requiring every
+material part of a holding to be covered by the Court's words, and certifying the narrower text when it
+is not --- is the next step, with a gold set drawn from planner holdings.
+
+\paragraph{What it buys} 40\% more certified authority per brief, the opponent's case planned
+explicitly, and an honest list of what the retrieved law does not cover. Court-cited share does not
+move ($-1.2$ points), as with every intervention in §\ref{sec:product-neg}. The live product
+(\code{pipeline.py}, \code{app.py}, \code{export.py}) uses this flow since 2026-10-21; the app and the
+Word export show each proposition with its verified authority or a warning, and list refused holdings
+separately.
+
+\subsection{A reranker trained on the courts' own citations (ASU Sol)}\label{sec:sol}
+
+Every reranker so far is a prompted LLM. The Supreme Court's own citations are free supervision: (facts
+of a citing case, card of a case it cited) is a positive; cards it did not cite are negatives.
+\code{sol/} trains \code{law-ai/InLegalBERT} as a cross-encoder on them on ASU's Sol cluster (one A100
+80\,GB per job, Slurm, account \code{class\_cse57382398fall2026}).
+
+\paragraph{Data} \code{sol/build\_pairs.py}, run locally. Queries are the citing case's extracted facts
+(1,062 land cases) or, for other citing judgments, their opening 4,000 characters with case names and
+reporter citations masked. Documents are case cards \emph{without titles} --- a client never names a
+case, so a title would only teach name matching. Per positive: 7 BM25-hard negatives and 2 random, all
+decided before the citing case. The 93 test cases never appear as citing cases. 9,513 positives from
+2,754 citing judgments; after withholding the control set, \textbf{2,715 positives (1,151 citing cases)
+decided before 2010} for the honest arm and 8,430 (2,461) for an upper bound using every non-test case.
+Test queries span 1972--2025, so no single cutoff precedes them all: the honest arm is read on the 61
+test cases from 2010 on.
+
+\paragraph{Training} Listwise loss (softmax cross-entropy over the positive and its nine negatives), two
+epochs, eight positives per step, learning rate $2\times10^{-5}$, bf16, three seeds per arm; about four
+minutes per seed for the honest arm and eleven for the upper bound.
+
+\paragraph{Control} Lesson 1. A weak result has two readings --- the training is broken, or what it
+learns does not transfer --- and only a control separates them. 293 citing judgments (10\%, by hash)
+never train; the 177 whose cited cases appear in their BM25 top 50 are reranked in distribution.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& \textbf{honest arm} & \textbf{honest arm} & \textbf{upper bound} \\
+& \textbf{2010+, $n=61$} & \textbf{all 93} & \textbf{all 93} \\
+\midrule
+LLM reranker (product) & \textbf{0.173} & \textbf{0.215} & \textbf{0.215} \\
+Cross-encoder alone & 0.103 & 0.122 & 0.127 \\
+LLM, cross-encoder as tie-break & 0.167 & 0.199 & 0.197 \\
+Reciprocal-rank fusion & 0.153 & 0.189 & 0.180 \\
+No reranking (retrieval order) & 0.136 & 0.173 & 0.173 \\
+\addlinespace
+\emph{Control: held-out judgments, BM25 $\rightarrow$ cross-encoder} & \multicolumn{2}{c}{$0.358\rightarrow0.400$} & $0.358\rightarrow0.408$ \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{R@10 on reachable court-cited precedents, same top-50 lists the product reranks; means
+of three seeds (cross-encoder s.d.\ $\leq$0.006). Every seed's paired 95\% interval for tie-break
+versus LLM includes zero or lies below it. \code{sol/results/summary.json} and per-seed files.}
+\end{center}
+
+\textbf{The training works and the transfer fails.} In distribution the cross-encoder adds $+0.04$ over
+BM25 in every seed (in its favour: its training negatives came from that BM25). On client narratives it
+ranks below no reranking at all, and no combination with the LLM helps. Three times the data (the upper
+bound) changes nothing. The Court's citation behaviour, learned from judgment facts and headnotes,
+describes how judges connect law to a finished record; a client's account in their own words is a
+different input, and the prompted LLM reranker --- which reads the account directly --- remains the
+better ranker. A first run before the control existed (one seed, slightly more training data) gave
+0.104 on all 93, the same picture.
+
+\paragraph{Infrastructure, kept for reuse} \code{sol/README.md} records access (ASU VPN, Duo, an SSH
+\code{ControlMaster} so one login serves eight hours of commands), the \code{lexgraph-ce} environment
+and the job script. Two environment defects are in §\ref{sec:engineering}.
+
 \subsection{Limits}
 
 No lawyer has evaluated any output: every quality figure is either overlap with the court's own list or
 agreement with an AI rater or verifier. The verifier is lenient in roughly one sampled case in four.
+\emph{Refined 2026-10-21:} that estimate came from eight sampled verdicts. On a 60-pair blind gold set
+v1 made no false certification and its error was refusing real support (§\ref{sec:verifierv2}); on
+planner-written holdings, verifier v2 certifies about one in ten wrongly (§\ref{sec:guided}). Leniency
+depends on how the proposition was written, and neither figure comes from a lawyer.
 Coverage is Supreme Court only; High Court judgments --- most of the unreachable 46\% --- need a data
 source with acceptable terms. A brief takes about 80 seconds.
 
@@ -1777,6 +1999,31 @@ Two S4 processes writing one file (the §\ref{sec:engineering} concurrency defec
 A model chosen on an extraction benchmark reused for judgement
  & An element layer structurally unable to say NOT\_SATISFIED
  & Three tests; two hypotheses refuted \\
+\addlinespace
+A quote check refusing ``\ldots'' as an ellipsis, in a corpus whose quotation marks are mis-encoded as
+that character (2026-10-21)
+ & Two fully supported holdings refused; verifier v2 recall reported 0.913 instead of 0.957
+ & Reading each refused quote against the gold label \\
+\addlinespace
+Wait loops using \code{pgrep -f} on a pattern contained in their own command line
+ & Monitors that never ended, and a ``hung'' process that was the waiting shell itself
+ & Sampling the PID before diagnosing it \\
+\addlinespace
+An unattended run without \code{caffeinate} (lesson 5, recurring)
+ & A two-case smoke test ``hung'' 30\,min and a one-case run an hour, with zero model calls logged
+ & Same case under \code{caffeinate}: 57\,s \\
+\addlinespace
+conda resolving a CPU-only PyTorch for the Sol GPU environment
+ & An A100 job that would have trained on the CPU
+ & Printing \code{torch.version.cuda} (None) before submitting \\
+\addlinespace
+transformers 5.x installed beside torch 2.4
+ & ``PyTorch was not found'' although torch imported --- the version gate reports itself as absence
+ & Pinning transformers 4.46.3; \code{pip check} \\
+\addlinespace
+A diagnostic dump piped through \code{grep} without line buffering
+ & An empty stack trace from a run that had in fact printed one
+ & Writing the dump to a file \\
 \bottomrule
 \end{longtable}
 }
@@ -1802,12 +2049,12 @@ one that crashes.
 %==============================================================================
 \section{Claims held and withdrawn}\label{sec:retracted}
 
-\begin{center}
 {\small
-\begin{tabular}{@{}p{5.2cm}p{8.8cm}@{}}
+\begin{longtable}{@{}p{5.2cm}p{8.8cm}@{}}
 \toprule
 \textbf{Belief} & \textbf{What the measurement said} \\
 \midrule
+\endhead
 ``The reranked product reaches R@10 0.215.''
  & \textbf{Optimistic.} Rebuilt from scratch the same recipe gave 0.183; the intervals overlap. Report
    0.18--0.22 (§\ref{sec:product}). \\
@@ -1873,9 +2120,26 @@ signal.''
 ``A bigger model will produce usable element-burden metadata.''
  & Two models failed the same degeneracy gate; the larger, more instruction-disciplined one
    also failed. \\
+\addlinespace
+``The proposition verifier is lenient, about one case in four.''
+ & \textbf{Refined.} From eight samples. On 60 blind pairs v1 made no false certification and missed
+   11 of 46 supported propositions; on planner-written holdings v2 is wrong about one in ten
+   (§\ref{sec:verifierv2}, §\ref{sec:guided}). \\
+\addlinespace
+``Two verifiers from different families must agree for safety.''
+ & \textbf{No gain measured.} Agreement cut recall $0.957\rightarrow0.696$ and removed no false
+   certification. The second model now only rescues uncheckable answers. \\
+\addlinespace
+``A reranker trained on the Court's own citations will beat a prompted one.''
+ & \textbf{No.} 0.122 against 0.215 on client narratives (three seeds). It learns --- $+0.04$ over BM25 on
+   held-out judgments --- but does not transfer (§\ref{sec:sol}). \\
+\addlinespace
+``Verify-first briefs are 100\% certified, so their citations are right.''
+ & \textbf{Certified by construction, not right by construction.} Audit: 2 of 20 certifications
+   unsupported, 3 overclaimed (§\ref{sec:guided}). \\
 \bottomrule
-\end{tabular}}
-\end{center}
+\end{longtable}
+}
 
 \noindent
 The last two illustrate a pattern worth naming: on this project \textbf{model capability was almost
@@ -1929,6 +2193,13 @@ proposition verdicts are ready for a practising lawyer to rate; until then every
 \paragraph{B8 --- High Court coverage} Most of the 46\% of cited authority outside the corpus is High
 Court law. It needs a source whose terms permit use; no scraping has been done.
 
+\paragraph{B9 --- verifier precision on model-written holdings} The verify-first brief certifies 97.4\%
+of planner holdings, and an audit finds about one in ten of its certifications unsupported
+(§\ref{sec:guided}). The 60-pair gold set (§\ref{sec:verifierv2}) has too few negatives to measure
+precision. Next: a gold set drawn from planner holdings, and a verifier rule requiring every material
+part of a holding to be covered by the Court's words. A lawyer's labels on
+\code{product/data/verifier\_gold.jsonl} would also turn its AI labels into a measurement (see B7).
+
 \paragraph{Other open items}
 \begin{itemize}
 \item \textbf{What the cue scrub cannot separate.} \code{w0\_scrubbed} (0.775) and
@@ -1974,7 +2245,12 @@ python -m v2.element\_layer --workers 64 --resume\\
 python -m v2.s4\_eval --split forum\_heldout\\
 python -m v2.why\_s4\_fails --split forum\_heldout\\
 python -m v2.name\_clusters --split forum\_heldout --k 66\\
-python -m v2.gold\_elements
+python -m v2.gold\_elements\\
+\hspace*{1em}\textit{--- product, verification and Sol (2026-10-21) ---}\\
+python -m product.verifier\_v2 --gold \quad\textit{(or --rescore: no model calls)}\\
+caffeinate -dimsu python -u -m product.guided\_brief\\
+python -m sol.build\_pairs\\
+sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}
 \item Every number in this report is read from a file under \code{experiments/}.
 \code{src/report/figures.py} reads the same files and \emph{raises} rather than substituting a
@@ -1983,18 +2259,23 @@ default if one is missing, so a stale figure cannot be produced silently.
 
 \section{Repository map}
 
-\begin{center}
 {\small
-\begin{tabular}{@{}lp{9.6cm}@{}}
+\begin{longtable}{@{}lp{9.6cm}@{}}
 \toprule
 \textbf{Path} & \textbf{Contents} \\
 \midrule
+\endhead
 \code{writeup/} & \textbf{This report} and \code{LexGraph\_Explained.tex}, the plain-language
   companion. The only documentation in the repository. \\
 \code{product/} & The lawyer tool: \code{pipeline.py} (one call from a client's story to a certified
   brief), \code{app.py} (Streamlit), \code{export.py} (Word), and every evaluation in §\ref{sec:product}:
   client narratives, issue memos, case cards, reranking, treatments and direction checks, briefs,
-  closed-book checks, proposition verification, the relevance study, the full-corpus build. \\
+  closed-book checks, proposition verification, the relevance study, the full-corpus build.
+  Since 2026-10-21 also \code{verifier\_v2.py} (verifier v2 and its gold set) and
+  \code{guided\_brief.py} (verify first, then write; shared with the live pipeline). \\
+\code{sol/} & The citation-trained cross-encoder for ASU Sol (§\ref{sec:sol}): \code{build\_pairs.py},
+  \code{train\_ce.py}, \code{job.slurm}, \code{environment.yml}, \code{README.md} (access steps);
+  \code{results/} holds every seed. \code{data/} is rebuilt locally. \\
 \code{ft/} & Fine-tuning (InLegalBERT); \code{ft\_masked\_summary.json} is the three-seed record. \\
 \code{v2/} & The element-centric rebuild (§\ref{sec:v2}). \\
 \code{src/data/} & Adapter, labels, masking, segmentation, splits, ontology conversion,
@@ -2021,8 +2302,8 @@ default if one is missing, so a stale figure cannot be produced silently.
 \code{Data/raw\_pdfs/} & All 26,688 judgment PDFs (gitignored, 6.8\,GB). \\
 \code{run\_downstream.sh}, \code{Makefile} & The driver and individual targets. \\
 \bottomrule
-\end{tabular}}
-\end{center}
+\end{longtable}
+}
 
 \vfill
 \begin{center}

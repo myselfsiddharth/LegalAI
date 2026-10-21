@@ -1,0 +1,107 @@
+{
+ "note": "InLegalBERT cross-encoder trained on SC citation pairs; 3 seeds per arm; R@10 on reachable court-cited precedents, same top-50 lists as the product. pre2010 = honest arm (read on from2010); all = upper bound.",
+ "pre2010": {
+  "seeds": 3,
+  "control_in_distribution": {
+   "n": 177,
+   "bm25_r10": 0.358,
+   "ce_r10_mean": 0.3997
+  },
+  "all": {
+   "llm": 0.215,
+   "ce": 0.1219,
+   "fused": 0.1992,
+   "rrf": 0.1886,
+   "retrieval_order": 0.1731,
+   "n": 93,
+   "fused_vs_llm_ci95_per_seed": [
+    [
+     -0.0453,
+     0.0025
+    ],
+    [
+     -0.0393,
+     0.0092
+    ],
+    [
+     -0.0362,
+     0.0102
+    ]
+   ]
+  },
+  "from2010": {
+   "llm": 0.173,
+   "ce": 0.1028,
+   "fused": 0.1675,
+   "rrf": 0.1526,
+   "retrieval_order": 0.1361,
+   "n": 61,
+   "fused_vs_llm_ci95_per_seed": [
+    [
+     -0.0323,
+     0.0118
+    ],
+    [
+     -0.0258,
+     0.0186
+    ],
+    [
+     -0.0299,
+     0.0194
+    ]
+   ]
+  }
+ },
+ "all": {
+  "seeds": 3,
+  "control_in_distribution": {
+   "n": 177,
+   "bm25_r10": 0.358,
+   "ce_r10_mean": 0.4081
+  },
+  "all": {
+   "llm": 0.215,
+   "ce": 0.1273,
+   "fused": 0.1969,
+   "rrf": 0.1805,
+   "retrieval_order": 0.1731,
+   "n": 93,
+   "fused_vs_llm_ci95_per_seed": [
+    [
+     -0.0376,
+     0.0105
+    ],
+    [
+     -0.0448,
+     0.0069
+    ],
+    [
+     -0.0467,
+     0.001
+    ]
+   ]
+  },
+  "from2010": {
+   "llm": 0.173,
+   "ce": 0.0993,
+   "fused": 0.1628,
+   "rrf": 0.1362,
+   "retrieval_order": 0.1361,
+   "n": 61,
+   "fused_vs_llm_ci95_per_seed": [
+    [
+     -0.0303,
+     0.0147
+    ],
+    [
+     -0.0401,
+     0.0121
+    ],
+    [
+     -0.0397,
+     0.0146
+    ]
+   ]
+  }
+ }
+}

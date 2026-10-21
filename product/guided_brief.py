@@ -1,0 +1,288 @@
+"""Verification-guided briefs: verify first, then write.
+
+brief.v2 writes the brief and then checks each citation; whatever fails is flagged after the fact, so
+the lawyer receives a brief with refused citations in it (17% of grounded citations were not certified
+as SUPPORTED). Here the order is inverted:
+
+  1. PLAN     prop_plan.v1 decides the propositions the brief must establish -- including the ones the
+              opponent will rely on -- and, for each, up to three candidate precedents from the
+              reranked list with the specific holding each would be cited for
+  2. VERIFY   every (precedent, holding) goes through the proposition verifier (verifier_v2) against
+              the judgment's own text; only certified holdings survive, with the court's words
+  3. WRITE    brief.v3 sees only the surviving authorities (A1, A2, ...), each locked to its verified
+              holding; propositions left without authority are shown as UNSUPPORTED and must surface
+              as gaps, not as settled law
+
+The holding attached to a citation in the final brief is the verified text, set in code -- the writer
+cannot reword it. So every citation is certified by construction, and the questions worth measuring
+are what that costs and buys:
+
+  - certified authorities per brief, against brief.v2 citations re-checked by the SAME verifier
+  - propositions left without any verified authority (gaps surfaced to the lawyer)
+  - share of cited authorities the court itself cited (court-cited precision)
+
+Held-out client narratives, same candidate lists and rerank scores as brief.v2. Candidates: the top
+12 reranked (brief.v2 saw 8), because verification discards some and the planner needs alternatives.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+from pydantic import BaseModel, field_validator
+
+from src import paths
+from src.llm import client
+from product.brief import norm
+from product.verifier_v2 import ACCEPT, load_texts, verify_pair_v2
+
+P = paths.ROOT / "product"
+OUT = P / "data" / "guided_briefs.jsonl"
+RECHECK = P / "data" / "briefs_v2_recheck_v2.jsonl"
+EXP = P / "experiments" / "guided_brief.json"
+WRITER = "qwen3-235b-a22b-instruct-2507"
+TOP = 12
+
+
+class Cand(BaseModel):
+    id: str
+    holding: str
+
+
+class Prop(BaseModel):
+    proposition: str
+    side: str = "client"
+    candidates: list[Cand] = []
+
+
+class Plan(BaseModel):
+    propositions: list[Prop]
+
+
+class Ref(BaseModel):
+    id: str
+
+
+class IssueV3(BaseModel):
+    issue: str
+    client_argument: str
+    opponent_argument: str
+    precedents: list[Ref] = []
+    provisions: list[str] = []
+    facts: list[str] = []
+    assessment: str = ""
+
+    @field_validator("facts", "provisions", mode="before")
+    @classmethod
+    def _l(cls, v):
+        return [v] if isinstance(v, str) else (v or [])
+
+    @field_validator("precedents", mode="before")
+    @classmethod
+    def _p(cls, v):
+        return [{"id": x} if isinstance(x, str) else x for x in (v or [])]
+
+
+class BriefV3(BaseModel):
+    issues: list[IssueV3]
+    gaps: list[str] = []
+
+    @field_validator("gaps", mode="before")
+    @classmethod
+    def _l(cls, v):
+        return [v] if isinstance(v, str) else (v or [])
+
+
+def setup():
+    reg = {r["doc_id"]: r for r in map(json.loads, open(paths.CASE_REGISTRY))}
+    nar = {r["case_id"]: r["narrative"] for r in map(json.loads, open(P / "data" / "client_narratives.jsonl")) if r["status"] == "ok"}
+    memo = {r["case_id"]: r["memo"] for r in map(json.loads, open(P / "data" / "issue_memos.jsonl")) if r["status"] == "ok"}
+    cards = {r["doc_id"]: r["card"] for r in map(json.loads, open(P / "data" / "case_cards.jsonl")) if r["status"] == "ok"}
+    d = json.loads((P / "data" / "candidates_top50.json").read_text())
+    sc = json.loads((P / "data" / "rerank_scores.json").read_text())
+    later = defaultdict(list)
+    for p in map(json.loads, open(P / "data" / "citedfor_passages.jsonl")):
+        later[p["cited"]].append(p)
+    return reg, nar, memo, cards, d, sc, later
+
+
+def later_for(later, doc, case_id, yq):
+    return [p["text"] for p in later.get(doc, []) if p["year"] and p["year"] < yq and p["citing"] != case_id]
+
+
+def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
+                      log=lambda m: None) -> dict:
+    """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
+
+    items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
+    verify(doc_id, holding) -> dict with `certified` and `quote` (verifier_v2.verify_pair_v2).
+    provisions: predicted provision labels the brief may cite (live product); None in the evaluation,
+    whose prompts are therefore unchanged by the product's use of this function."""
+    plist = "\n\n".join(f"P{i}. {t}\n   Decided: {'; '.join(cd['issues_decided'])}\n"
+                        f"   Holdings: {'; '.join(cd['holdings'])}" for i, (_, t, cd) in enumerate(items, 1))
+    r = client.complete([{"role": "system", "content": client.load_prompt("prop_plan.v1")},
+                         {"role": "user", "content": head + f"\n\n## PRECEDENTS\n\n{plist}"}],
+                        model=WRITER, json_schema=Plan, prompt_id="prop_plan.v1", max_tokens=2500)
+    if not r.ok or r.parsed is None:
+        return {"status": "plan_failed"}
+    log(f"plan ok, {sum(len(p.candidates[:3]) for p in r.parsed.propositions)} holdings to verify")
+    checks = []
+    for pi, pr in enumerate(r.parsed.propositions):
+        for ca in pr.candidates[:3]:
+            mt = re.fullmatch(r"\s*P(\d+)\s*", ca.id)
+            if not mt or not 1 <= int(mt.group(1)) <= len(items):
+                checks.append({"prop": pi, "id": ca.id, "holding": ca.holding, "certified": "bad_id"})
+                continue
+            checks.append({"prop": pi, "id": ca.id.strip(), "doc": items[int(mt.group(1)) - 1][0], "holding": ca.holding})
+
+    def ver(ch):
+        if "doc" not in ch:
+            return ch
+        v = verify(ch["doc"], ch["holding"])
+        return {**ch, "certified": v["certified"], "quote": v.get("quote", "")}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        checks = list(pool.map(ver, checks))
+
+    # verified authorities, one per (proposition, doc); a doc may serve two propositions
+    title = {d: t for d, t, _ in items}
+    auth, props_out = [], []
+    for pi, pr in enumerate(r.parsed.propositions):
+        ok = [ch for ch in checks if ch["prop"] == pi and ch["certified"] in ACCEPT]
+        ids = []
+        for ch in ok:
+            aid = f"A{len(auth) + 1}"
+            auth.append({"id": aid, "pid": ch["id"], "doc": ch["doc"], "title": title[ch["doc"]], "holding": ch["holding"],
+                         "quote": ch["quote"], "certified": ch["certified"], "prop": pi})
+            ids.append(aid)
+        props_out.append({"proposition": pr.proposition, "side": pr.side, "authorities": ids})
+    blocks = []
+    for pi, pr in enumerate(props_out):
+        a = [x for x in auth if x["prop"] == pi]
+        if a:
+            blocks.append(f"PROPOSITION ({pr['side']}): {pr['proposition']}\n" + "\n".join(
+                f"  {x['id']}. {x['title']}\n     Verified holding: {x['holding']}\n     Court's words: \"{x['quote']}\""
+                for x in a))
+        else:
+            blocks.append(f"UNSUPPORTED PROPOSITION ({pr['side']}): {pr['proposition']}")
+    body = head + "\n\n## VERIFIED AUTHORITIES\n\n" + "\n\n".join(blocks)
+    if provisions is not None:
+        body += "\n\n## PROVISIONS\n\n" + ", ".join(provisions)
+    pid = "brief.v3" if provisions is None else "brief.v4"
+    w = client.complete([{"role": "system", "content": client.load_prompt(pid)},
+                         {"role": "user", "content": body}],
+                        model=WRITER, json_schema=BriefV3, prompt_id=pid, max_tokens=3000)
+    if not w.ok or w.parsed is None:
+        return {"status": "write_failed", "propositions": props_out, "checks": checks, "authorities": auth}
+    b = w.parsed.model_dump()
+    log(f"brief written, {len(auth)} verified authorities")
+    byid = {x["id"]: x for x in auth}
+    for iss in b["issues"]:
+        iss["precedents"] = [{"id": p["id"], "certified": p["id"] in byid,
+                              **({k: byid[p["id"]][k] for k in ("pid", "doc", "title", "holding", "quote")}
+                                 if p["id"] in byid else {}),
+                              **({"verdict": byid[p["id"]]["certified"]} if p["id"] in byid else {})}
+                             for p in iss["precedents"]]
+    return {"status": "ok", "propositions": props_out, "checks": checks, "authorities": auth, "brief": b}
+
+
+def guided(c, reg, nar, memo, cards, d, sc, later, texts):
+    m = memo[c]
+    lst = d["candidates"][c]["memo"]
+    top = [x for x in sorted(lst, key=lambda x: (-sc.get(c, {}).get(x, 1), lst.index(x))) if x in cards][:TOP]
+    head = (f"## CLIENT'S STORY\n\n{nar[c]}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}\n"
+            f"Claims: {'; '.join(m['claims'])}")
+    yq = reg[c]["year"]
+
+    def verify(doc, holding):
+        t = texts.get(doc)
+        if not t:
+            return {"certified": "no_text", "quote": ""}
+        return verify_pair_v2(holding, reg[doc]["title"], t, later_for(later, doc, c, yq))
+    out = plan_verify_write(head, [(x, reg[x]["title"], cards[x]) for x in top], verify,
+                            log=lambda msg: print(f"  {c}: {msg}", flush=True))
+    out = {"case_id": c, "top": top, **out}
+    if out["status"] == "ok":
+        nn = norm(nar[c])
+        for iss in out["brief"]["issues"]:
+            iss["facts_checked"] = [{"quote": f, "verbatim": len(norm(f)) > 15 and norm(f) in nn} for f in iss["facts"]]
+    return out
+
+
+def recheck_v2(rows, reg, later, texts):
+    """brief.v2's grounded citations through the same verifier, so the comparison is like for like."""
+    jobs = []
+    for r in rows:
+        if r["arm"] != "grounded" or r["status"] != "ok":
+            continue
+        for iss in r["brief"]["issues"]:
+            for ci in iss["precedents"]:
+                mt = re.fullmatch(r"\s*P(\d+)\s*", ci.get("id", ""))
+                doc = r["top"][int(mt.group(1)) - 1] if mt and 1 <= int(mt.group(1)) <= len(r["top"]) else None
+                jobs.append({"case_id": r["case_id"], "doc": doc, "proposition": ci["proposition"]})
+
+    def one(j):
+        if not j["doc"] or j["doc"] not in texts:
+            return {**j, "certified": "bad_id" if not j["doc"] else "no_text"}
+        v = verify_pair_v2(j["proposition"], reg[j["doc"]]["title"], texts[j["doc"]],
+                           later_for(later, j["doc"], j["case_id"], reg[j["case_id"]]["year"]))
+        return {**j, "certified": v["certified"], "quote": v.get("quote", "")}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        out = list(pool.map(one, jobs))
+    RECHECK.write_text("".join(json.dumps(o) + "\n" for o in out))
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=0)
+    args = ap.parse_args()
+    reg, nar, memo, cards, d, sc, later = setup()
+    targets = {c: set(v) for c, v in d["targets"].items()}
+    cases = sorted(c for c in d["candidates"] if c in nar and c in memo)
+    if args.n:
+        cases = cases[:args.n]
+    old = [json.loads(l) for l in open(P / "data" / "briefs_v2.jsonl")]
+    old = [r for r in old if r["case_id"] in set(cases)]
+    want = {x for c in cases for x in d["candidates"][c]["memo"]}
+    texts = load_texts(want)
+    print(f"{len(cases)} cases; texts for {len(texts)}/{len(want)} candidates", flush=True)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(lambda c: guided(c, reg, nar, memo, cards, d, sc, later, texts), cases))
+    OUT.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    print("guided:", Counter(r["status"] for r in rows), flush=True)
+    rec = recheck_v2(old, reg, later, texts)
+
+    ok = [r for r in rows if r["status"] == "ok"]
+    cites = [p for r in ok for iss in r["brief"]["issues"] for p in iss["precedents"]]
+    uniq_v3 = {(r["case_id"], p["doc"]) for r in ok for iss in r["brief"]["issues"] for p in iss["precedents"] if p["certified"]}
+    checks = [ch for r in rows for ch in r.get("checks", [])]
+    props = [p for r in rows for p in r.get("propositions", [])]
+    old_ok = [r for r in old if r["arm"] == "grounded" and r["status"] == "ok"]
+    uniq_v2 = {(j["case_id"], j["doc"]) for j in rec if j["certified"] in ACCEPT}
+    cc = lambda u: round(sum(1 for c, x in u if x in targets.get(c, set())) / max(1, len(u)), 4)
+    res = {
+        "cases": len(cases), "status": dict(Counter(r["status"] for r in rows)),
+        "plan": {"propositions": len(props), "unsupported_propositions": sum(1 for p in props if not p["authorities"]),
+                 "opponent_propositions": sum(1 for p in props if p["side"].startswith("opp")),
+                 "candidate_holdings_checked": len(checks), "check_outcomes": dict(Counter(ch["certified"] for ch in checks))},
+        "brief_v3": {"briefs": len(ok), "citations": len(cites),
+                     "certified_citations": sum(1 for p in cites if p["certified"]),
+                     "certified_share": round(sum(1 for p in cites if p["certified"]) / max(1, len(cites)), 4),
+                     "distinct_certified_authorities_per_brief": round(len(uniq_v3) / max(1, len(ok)), 2),
+                     "court_cited_share_of_authorities": cc(uniq_v3)},
+        "brief_v2_rechecked_with_v2_verifier": {"briefs": len(old_ok), "citations": len(rec),
+                     "outcomes": dict(Counter(j["certified"] for j in rec)),
+                     "certified_share": round(sum(1 for j in rec if j["certified"] in ACCEPT) / max(1, len(rec)), 4),
+                     "distinct_certified_authorities_per_brief": round(len(uniq_v2) / max(1, len(old_ok)), 2),
+                     "court_cited_share_of_authorities": cc(uniq_v2)},
+    }
+    EXP.write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    main()

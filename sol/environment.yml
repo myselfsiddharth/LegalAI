@@ -1,0 +1,10 @@
+name: lexgraph-ce
+channels: [conda-forge, pytorch, nvidia]
+dependencies:
+  - python=3.11
+  - pytorch=2.4
+  - pytorch-cuda=12.1
+  - numpy
+  - pip
+  - pip:
+      - transformers==4.46.3

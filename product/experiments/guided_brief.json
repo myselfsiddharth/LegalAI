@@ -1,0 +1,44 @@
+{
+ "cases": 93,
+ "status": {
+  "ok": 93
+ },
+ "plan": {
+  "propositions": 548,
+  "unsupported_propositions": 36,
+  "opponent_propositions": 141,
+  "candidate_holdings_checked": 926,
+  "check_outcomes": {
+   "SUPPORTED": 866,
+   "UNCLEAR": 7,
+   "PARTIAL": 36,
+   "quote_failed": 4,
+   "NOT_SUPPORTED": 6,
+   "unparsed": 6,
+   "not_judgment_passage": 1
+  }
+ },
+ "brief_v3": {
+  "briefs": 93,
+  "citations": 711,
+  "certified_citations": 711,
+  "certified_share": 1.0,
+  "distinct_certified_authorities_per_brief": 6.08,
+  "court_cited_share_of_authorities": 0.1575
+ },
+ "brief_v2_rechecked_with_v2_verifier": {
+  "briefs": 91,
+  "citations": 473,
+  "outcomes": {
+   "SUPPORTED": 424,
+   "UNCLEAR": 5,
+   "PARTIAL": 28,
+   "quote_failed": 3,
+   "unparsed": 6,
+   "NOT_SUPPORTED": 7
+  },
+  "certified_share": 0.9556,
+  "distinct_certified_authorities_per_brief": 4.33,
+  "court_cited_share_of_authorities": 0.1701
+ }
+}
