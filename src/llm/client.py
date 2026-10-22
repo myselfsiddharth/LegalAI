@@ -54,6 +54,9 @@ TIMEOUT_S = float(os.environ.get("VOYAGER_TIMEOUT_S", "90"))
 DEADLINE_S = float(os.environ.get("VOYAGER_DEADLINE_S", str(TIMEOUT_S + 30)))
 # Latency benchmarks need real calls: a cached rerun answers in milliseconds. VOYAGER_NO_CACHE=1 skips
 # cache READS (results are still written), so a timed run is honest and later runs can reuse it.
+# Voyager is a LiteLLM proxy with its OWN response cache: an identical request comes back in ~0.07 s
+# (header x-litellm-cache-key), which silently gave the second arm of back-to-back timing runs free
+# plan and verify calls on 2026-10-21. So the same switch also asks the proxy not to serve from cache.
 NO_CACHE_READ = os.environ.get("VOYAGER_NO_CACHE") == "1"
 _DEADLINE_POOL = None
 
@@ -274,6 +277,8 @@ def complete(messages: Sequence[dict],
                           max_tokens=max_tokens)
             if seed is not None:
                 kwargs["seed"] = seed
+            if NO_CACHE_READ:
+                kwargs["extra_body"] = {"cache": {"no-cache": True}}
             resp = _with_deadline(client.chat.completions.create, **kwargs)
             text = (resp.choices[0].message.content or "")
             u = getattr(resp, "usage", None)

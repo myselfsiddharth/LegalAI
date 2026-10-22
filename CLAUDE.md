@@ -53,7 +53,7 @@ let anyone write "we broke the benchmark"; `writeup/` says exactly what is defen
 ## The product (from 2026-10-16): a research-brief tool for litigators
 
 Direction set by the user: a world-class legal AI for **lawyers**, not class deliverables. Code in
-`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then ~3-5 min per story since the B9 display checks; was ~60 s).
+`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then the brief in ~2.5 min and its quotes ~1.5 min later; ~60 s before the B9 display checks).
 `product/pipeline.py` is the single entry point: `LexGraph().analyse(story)`.
 
 Evaluated on 93 held-out cases retold as **client narratives** (no court history, statute numbers or
@@ -74,11 +74,15 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | B9 display | quotes shown fully cover the holding | 8/48 first quote, 26/48 after re-pick (up to 3); rest get a "read the judgment for" note; never downgrade (it hit 22/48 correct ones) |
 | cross-encoder trained on SC citations (Sol, 3 seeds) | R@10 on narratives | 0.122 vs LLM 0.215; +0.04 over BM25 in distribution -- does not transfer |
 | one point per holding (prop_plan.v2 / + holding_core rewrite), 30 cases | first-quote coverage vs v1 | prompt alone: no change (28.7 vs 29.2 words); enforced: +4.2 pp [-0.4, +9.2], displayed -1.8, +7 unsupported props -- **not shipped** |
-| verify-step workers 6 -> 16 (cache reads off, 5 cases back to back) | median seconds per brief | 256 -> 220 (-14%, 4/5 faster); a sequential run said 508 -> 255 but the endpoint sped up mid-run. Shipped; real fix = display after writing |
+| verify-step workers 6 -> 16 (5 cases back to back, Voyager proxy cache bypassed) | median seconds per brief | 259 -> 332, faster in 1/5 -- **no gain**. Earlier "-14%" and "halved" were Voyager's own proxy cache answering the second arm |
+| quote display after writing, cited authorities only (live since 10-22) | median time until the brief is ready | **248 -> 145 s** (5/5 faster); total with quotes unchanged (248 vs 246); 51 -> 38 holdings displayed; coverage 29/39 vs 28/35 |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and
 transformers 5 rejects torch 2.4), account `class_cse57382398fall2026`, qos `class`. See `sol/README.md`.
+
+**Voyager caches responses server-side** (LiteLLM proxy; a repeat answers in ~0.07 s, logged by us as
+uncached). Any timing run must set `VOYAGER_NO_CACHE=1`, which now also sends `cache: {no-cache: true}`.
 
 Rules learned building it: **cards rerank, they must not retrieve** (card retrievers + card reranker =
 correlated errors, 0.215 -> 0.192); memo-named provisions are right only 21% -- never show them

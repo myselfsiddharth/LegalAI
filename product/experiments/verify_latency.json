@@ -19,7 +19,19 @@
   ],
   "median": 255.3
  },
- "interleaved": {
+ "endpoint_median_call_s": {
+  "note": "uncached chat calls in Data/cache/llm_calls.jsonl inside each arm's time window",
+  "sequential": {
+   "workers_6": 28.3,
+   "workers_16": 21.1
+  },
+  "interleaved": {
+   "w6": 14.2,
+   "w16": 18.4
+  }
+ },
+ "note_sequential": "workers_6 / workers_16 ran one arm after the other; the second arm's planner calls were identical to the first's and Voyager's proxy cache could answer them in ~0.07 s. Superseded by the interleaved runs with the proxy cache bypassed.",
+ "interleaved_proxy_cached": {
   "pairs": [
    {
     "case_id": "1153435",
@@ -92,15 +104,513 @@
   "median_ratio_w16_over_w6": 0.8580922595777951,
   "faster_with_16": 4
  },
- "endpoint_median_call_s": {
-  "note": "uncached chat calls in Data/cache/llm_calls.jsonl inside each arm's time window",
-  "sequential": {
-   "workers_6": 28.3,
-   "workers_16": 21.1
+ "interleaved": {
+  "pairs": [
+   {
+    "case_id": "1153435",
+    "w6": 314.5,
+    "w6_window": [
+     1792649836.0,
+     1792650150.4
+    ],
+    "w16": 351.2,
+    "w16_window": [
+     1792650150.4,
+     1792650501.6
+    ]
+   },
+   {
+    "case_id": "120765903",
+    "w16": 428.4,
+    "w16_window": [
+     1792650501.6,
+     1792650929.9
+    ],
+    "w6": 324.7,
+    "w6_window": [
+     1792650929.9,
+     1792651254.7
+    ]
+   },
+   {
+    "case_id": "1223097",
+    "w6": 190.8,
+    "w6_window": [
+     1792651254.7,
+     1792651445.5
+    ],
+    "w16": 331.9,
+    "w16_window": [
+     1792651445.5,
+     1792651777.3
+    ]
+   },
+   {
+    "case_id": "156545202",
+    "w16": 218.6,
+    "w16_window": [
+     1792651777.3,
+     1792651995.9
+    ],
+    "w6": 259.4,
+    "w6_window": [
+     1792651995.9,
+     1792652255.3
+    ]
+   },
+   {
+    "case_id": "234128",
+    "w6": 250.8,
+    "w6_window": [
+     1792652255.3,
+     1792652506.1
+    ],
+    "w16": 256.2,
+    "w16_window": [
+     1792652506.1,
+     1792652762.2
+    ]
+   }
+  ],
+  "median_w6": 259.4,
+  "median_w16": 331.9,
+  "median_ratio_w16_over_w6": 1.1166931637519872,
+  "faster_with_16": 1,
+  "proxy_cache_bypassed": true
+ },
+ "display_after_writing_proxy_cached": {
+  "pairs": [
+   {
+    "case_id": "1153435",
+    "inline": {
+     "total_s": 273.8,
+     "status": "ok",
+     "brief_ready_s": 273.8,
+     "clock_s": {
+      "plan": 51.6,
+      "verify": 142.6,
+      "write": 79.6
+     },
+     "authorities": 11,
+     "cited": 9,
+     "holdings_displayed": 11,
+     "cited_coverage": {
+      "YES": 7,
+      "PARTLY": 2
+     }
+    },
+    "after": {
+     "total_s": 308.9,
+     "status": "ok",
+     "brief_ready_s": 156.4,
+     "clock_s": {
+      "plan": 61.7,
+      "verify": 36.6,
+      "write": 58.1,
+      "display": 152.4
+     },
+     "authorities": 13,
+     "cited": 10,
+     "holdings_displayed": 13,
+     "cited_coverage": {
+      "YES": 7,
+      "PARTLY": 2,
+      "no_answer": 1
+     }
+    }
+   },
+   {
+    "case_id": "120765903",
+    "after": {
+     "total_s": 241.6,
+     "status": "ok",
+     "brief_ready_s": 149.2,
+     "clock_s": {
+      "plan": 57.2,
+      "verify": 25.5,
+      "write": 66.5,
+      "display": 92.3
+     },
+     "authorities": 10,
+     "cited": 6,
+     "holdings_displayed": 6,
+     "cited_coverage": {
+      "YES": 6
+     }
+    },
+    "inline": {
+     "total_s": 244.5,
+     "status": "ok",
+     "brief_ready_s": 244.6,
+     "clock_s": {
+      "plan": 54.1,
+      "verify": 110.6,
+      "write": 79.9
+     },
+     "authorities": 7,
+     "cited": 4,
+     "holdings_displayed": 7,
+     "cited_coverage": {
+      "YES": 4
+     }
+    }
+   },
+   {
+    "case_id": "1223097",
+    "inline": {
+     "total_s": 202.5,
+     "status": "ok",
+     "brief_ready_s": 202.5,
+     "clock_s": {
+      "plan": 61.2,
+      "verify": 74.2,
+      "write": 67.1
+     },
+     "authorities": 7,
+     "cited": 5,
+     "holdings_displayed": 7,
+     "cited_coverage": {
+      "YES": 4,
+      "PARTLY": 1
+     }
+    },
+    "after": {
+     "total_s": 244.2,
+     "status": "ok",
+     "brief_ready_s": 171.5,
+     "clock_s": {
+      "plan": 0.1,
+      "verify": 91.6,
+      "write": 79.8,
+      "display": 72.8
+     },
+     "authorities": 7,
+     "cited": 5,
+     "holdings_displayed": 5,
+     "cited_coverage": {
+      "YES": 5
+     }
+    }
+   },
+   {
+    "case_id": "156545202",
+    "after": {
+     "total_s": 359.6,
+     "status": "ok",
+     "brief_ready_s": 225.0,
+     "clock_s": {
+      "plan": 45.8,
+      "verify": 16.5,
+      "write": 162.7,
+      "display": 134.6
+     },
+     "authorities": 11,
+     "cited": 9,
+     "holdings_displayed": 9,
+     "cited_coverage": {
+      "PARTLY": 3,
+      "YES": 6
+     }
+    },
+    "inline": {
+     "total_s": 251.8,
+     "status": "ok",
+     "brief_ready_s": 251.7,
+     "clock_s": {
+      "plan": 49.6,
+      "verify": 127.4,
+      "write": 74.7
+     },
+     "authorities": 10,
+     "cited": 7,
+     "holdings_displayed": 10,
+     "cited_coverage": {
+      "NO": 1,
+      "YES": 5,
+      "PARTLY": 1
+     }
+    }
+   },
+   {
+    "case_id": "234128",
+    "inline": {
+     "total_s": 249.3,
+     "status": "ok",
+     "brief_ready_s": 249.4,
+     "clock_s": {
+      "plan": 76.5,
+      "verify": 95.3,
+      "write": 77.6
+     },
+     "authorities": 11,
+     "cited": 8,
+     "holdings_displayed": 11,
+     "cited_coverage": {
+      "YES": 6,
+      "NO": 1,
+      "PARTLY": 1
+     }
+    },
+    "after": {
+     "total_s": 204.1,
+     "status": "ok",
+     "brief_ready_s": 94.8,
+     "clock_s": {
+      "plan": 0.1,
+      "verify": 23.1,
+      "write": 71.6,
+      "display": 109.2
+     },
+     "authorities": 11,
+     "cited": 9,
+     "holdings_displayed": 10,
+     "cited_coverage": {
+      "YES": 8,
+      "NO": 1
+     }
+    }
+   }
+  ],
+  "n_ok": 5,
+  "median_brief_ready_s": {
+   "inline": 249.4,
+   "after": 156.4
   },
-  "interleaved": {
-   "w6": 14.2,
-   "w16": 18.4
+  "median_total_s": {
+   "inline": 249.3,
+   "after": 244.2
+  },
+  "holdings_displayed": {
+   "inline": 46,
+   "after": 43
+  },
+  "cited_coverage": {
+   "inline": {
+    "YES": 26,
+    "PARTLY": 5,
+    "NO": 2
+   },
+   "after": {
+    "YES": 32,
+    "PARTLY": 5,
+    "no_answer": 1,
+    "NO": 1
+   }
+  }
+ },
+ "display_after_writing": {
+  "pairs": [
+   {
+    "case_id": "1153435",
+    "inline": {
+     "total_s": 297.7,
+     "status": "ok",
+     "brief_ready_s": 297.7,
+     "clock_s": {
+      "plan": 61.1,
+      "verify": 170.1,
+      "write": 66.5
+     },
+     "authorities": 13,
+     "cited": 9,
+     "holdings_displayed": 13,
+     "cited_coverage": {
+      "YES": 7,
+      "PARTLY": 2
+     }
+    },
+    "after": {
+     "total_s": 264.2,
+     "status": "ok",
+     "brief_ready_s": 153.5,
+     "clock_s": {
+      "plan": 60.9,
+      "verify": 23.7,
+      "write": 68.9,
+      "display": 110.7
+     },
+     "authorities": 15,
+     "cited": 9,
+     "holdings_displayed": 12,
+     "cited_coverage": {
+      "PARTLY": 3,
+      "YES": 6
+     }
+    }
+   },
+   {
+    "case_id": "120765903",
+    "after": {
+     "total_s": 245.9,
+     "status": "ok",
+     "brief_ready_s": 160.4,
+     "clock_s": {
+      "plan": 51.8,
+      "verify": 25.4,
+      "write": 83.2,
+      "display": 85.5
+     },
+     "authorities": 12,
+     "cited": 8,
+     "holdings_displayed": 8,
+     "cited_coverage": {
+      "YES": 8
+     }
+    },
+    "inline": {
+     "total_s": 266.3,
+     "status": "ok",
+     "brief_ready_s": 266.3,
+     "clock_s": {
+      "plan": 42.4,
+      "verify": 151.8,
+      "write": 72.1
+     },
+     "authorities": 10,
+     "cited": 7,
+     "holdings_displayed": 10,
+     "cited_coverage": {
+      "YES": 7
+     }
+    }
+   },
+   {
+    "case_id": "1223097",
+    "inline": {
+     "total_s": 185.4,
+     "status": "ok",
+     "brief_ready_s": 185.3,
+     "clock_s": {
+      "plan": 32.6,
+      "verify": 93.1,
+      "write": 59.6
+     },
+     "authorities": 5,
+     "cited": 5,
+     "holdings_displayed": 5,
+     "cited_coverage": {
+      "YES": 5
+     }
+    },
+    "after": {
+     "total_s": 222.0,
+     "status": "ok",
+     "brief_ready_s": 142.1,
+     "clock_s": {
+      "plan": 48.4,
+      "verify": 28.3,
+      "write": 65.4,
+      "display": 79.9
+     },
+     "authorities": 6,
+     "cited": 4,
+     "holdings_displayed": 4,
+     "cited_coverage": {
+      "YES": 4
+     }
+    }
+   },
+   {
+    "case_id": "156545202",
+    "after": {
+     "total_s": 257.3,
+     "status": "ok",
+     "brief_ready_s": 144.8,
+     "clock_s": {
+      "plan": 43.2,
+      "verify": 19.8,
+      "write": 81.8,
+      "display": 112.5
+     },
+     "authorities": 11,
+     "cited": 10,
+     "holdings_displayed": 10,
+     "cited_coverage": {
+      "YES": 7,
+      "PARTLY": 3
+     }
+    },
+    "inline": {
+     "total_s": 246.9,
+     "status": "ok",
+     "brief_ready_s": 246.9,
+     "clock_s": {
+      "plan": 63.1,
+      "verify": 112.5,
+      "write": 71.3
+     },
+     "authorities": 13,
+     "cited": 13,
+     "holdings_displayed": 13,
+     "cited_coverage": {
+      "YES": 6,
+      "PARTLY": 7
+     }
+    }
+   },
+   {
+    "case_id": "234128",
+    "inline": {
+     "total_s": 248.1,
+     "status": "ok",
+     "brief_ready_s": 248.1,
+     "clock_s": {
+      "plan": 51.4,
+      "verify": 120.4,
+      "write": 76.3
+     },
+     "authorities": 10,
+     "cited": 5,
+     "holdings_displayed": 10,
+     "cited_coverage": {
+      "YES": 4,
+      "no_answer": 1
+     }
+    },
+    "after": {
+     "total_s": 244.9,
+     "status": "ok",
+     "brief_ready_s": 125.4,
+     "clock_s": {
+      "plan": 44.5,
+      "verify": 16.2,
+      "write": 64.7,
+      "display": 119.4
+     },
+     "authorities": 11,
+     "cited": 4,
+     "holdings_displayed": 4,
+     "cited_coverage": {
+      "PARTLY": 1,
+      "YES": 3
+     }
+    }
+   }
+  ],
+  "n_ok": 5,
+  "proxy_cache_bypassed": true,
+  "median_brief_ready_s": {
+   "inline": 248.1,
+   "after": 144.8
+  },
+  "median_total_s": {
+   "inline": 248.1,
+   "after": 245.9
+  },
+  "holdings_displayed": {
+   "inline": 51,
+   "after": 38
+  },
+  "cited_coverage": {
+   "inline": {
+    "YES": 29,
+    "PARTLY": 9,
+    "no_answer": 1
+   },
+   "after": {
+    "PARTLY": 7,
+    "YES": 28
+   }
   }
  }
 }

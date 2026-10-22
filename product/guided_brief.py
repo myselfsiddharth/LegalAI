@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
@@ -37,7 +38,7 @@ from pydantic import BaseModel, field_validator
 from src import paths
 from src.llm import client
 from product.brief import norm
-from product.verifier_v2 import ACCEPT, load_texts, verify_pair_v2
+from product.verifier_v2 import ACCEPT, display_evidence, evidence, load_texts, verify_pair_v2
 
 P = paths.ROOT / "product"
 OUT = P / "data" / "guided_briefs.jsonl"
@@ -135,15 +136,33 @@ def later_for(later, doc, case_id, yq):
     return [p["text"] for p in later.get(doc, []) if p["year"] and p["year"] < yq and p["citing"] != case_id]
 
 
+def display_cited(pairs: list[tuple[str, str, dict]], show, workers: int = 16) -> dict:
+    """B9 display for (doc, holding, certification) triples, deduplicated, all at once.
+    show(doc, holding, cert) -> verifier_v2.display_evidence's output. Returns {(doc, holding): display}."""
+    todo = list({(d, h): (d, h, c) for d, h, c in pairs}.values())
+    if not todo:
+        return {}
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(todo)))) as pool:
+        got = list(pool.map(lambda t: show(*t), todo))
+    return {(d, h): g for (d, h, _), g in zip(todo, got)}
+
+
 def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
                       log=lambda m: None, plan_prompt: str = "prop_plan.v1", workers: int = 16,
-                      atomize: bool = False) -> dict:
+                      atomize: bool = False, show=None, defer_display: bool = False) -> dict:
     """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
 
     items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
     verify(doc_id, holding) -> dict with `certified` and `quote` (verifier_v2.verify_pair_v2).
     provisions: predicted provision labels the brief may cite (live product); None in the evaluation,
-    whose prompts are therefore unchanged by the product's use of this function."""
+    whose prompts are therefore unchanged by the product's use of this function.
+    show: None -> verify already includes the B9 display (the inline order, as evaluated through
+    2026-10-21). Otherwise verify certifies only, the brief is written from the certifying quotes, and
+    show(doc, holding, cert) runs afterwards for the authorities the brief actually CITES -- every
+    holding's display chain (quote check, re-pick, check) used to sit between verification and writing.
+    defer_display: with show, return before the display; the caller runs it (pipeline.show_evidence)."""
+    clock = {}
+    t0 = time.time()
     plist = "\n\n".join(f"P{i}. {t}\n   Decided: {'; '.join(cd['issues_decided'])}\n"
                         f"   Holdings: {'; '.join(cd['holdings'])}" for i, (_, t, cd) in enumerate(items, 1))
     r = client.complete([{"role": "system", "content": client.load_prompt(plan_prompt)},
@@ -151,6 +170,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
                         model=WRITER, json_schema=Plan, prompt_id=plan_prompt, max_tokens=3000)
     if not r.ok or r.parsed is None:
         return {"status": "plan_failed"}
+    clock["plan"] = time.time() - t0
     log(f"plan ok, {sum(len(p.candidates[:3]) for p in r.parsed.propositions)} holdings to verify")
     checks = []
     for pi, pr in enumerate(r.parsed.propositions):
@@ -174,8 +194,10 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
                 "quote_coverage": v.get("quote_coverage"), "first_coverage": v.get("first_coverage", v.get("quote_coverage"))}
     # every holding's chain (certify, rescue, quote check, re-pick) runs at once: with 6 workers a brief of
     # ~11 holdings took two to three rounds of a four-call chain
+    t0 = time.time()
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(checks)))) as pool:
         checks = list(pool.map(ver, checks))
+    clock["verify"] = time.time() - t0
 
     # verified authorities, one per (proposition, doc); a doc may serve two propositions
     title = {d: t for d, t, _ in items}
@@ -203,24 +225,47 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     if provisions is not None:
         body += "\n\n## PROVISIONS\n\n" + ", ".join(provisions)
     pid = "brief.v3" if provisions is None else "brief.v4"
+    t0 = time.time()
     w = client.complete([{"role": "system", "content": client.load_prompt(pid)},
                          {"role": "user", "content": body}],
                         model=WRITER, json_schema=BriefV3, prompt_id=pid, max_tokens=3000)
+    clock["write"] = time.time() - t0
     if not w.ok or w.parsed is None:
         return {"status": "write_failed", "propositions": props_out, "checks": checks, "authorities": auth}
     b = w.parsed.model_dump()
     log(f"brief written, {len(auth)} verified authorities")
     byid = {x["id"]: x for x in auth}
+    pending = show is not None
+    if show is not None and not defer_display:
+        t0 = time.time()
+        cited = [byid[p["id"]] for iss in b["issues"] for p in iss["precedents"] if p["id"] in byid]
+        got = display_cited([(a["doc"], a["holding"], {"certified": a["certified"], "quote": a["quote"]}) for a in cited],
+                            show, workers)
+        for a in auth:
+            g = got.get((a["doc"], a["holding"]))
+            if g:
+                a.update(quotes=g["quotes"], missing=g.get("missing", ""), quote_coverage=g.get("quote_coverage"),
+                         first_coverage=g.get("first_coverage", g.get("quote_coverage")))
+        for ch in checks:
+            g = got.get((ch.get("doc"), ch["holding"]))
+            if g:
+                ch.update(quotes=g["quotes"], missing=g.get("missing", ""), quote_coverage=g.get("quote_coverage"),
+                          first_coverage=g.get("first_coverage", g.get("quote_coverage")))
+        clock["display"] = time.time() - t0
+        pending = False
+        log(f"display done for {len(got)} cited holdings of {len(auth)} authorities")
     for iss in b["issues"]:
         iss["precedents"] = [{"id": p["id"], "certified": p["id"] in byid,
                               **({k: byid[p["id"]].get(k, "") for k in ("pid", "doc", "title", "holding", "quote", "quotes", "missing")}
                                  if p["id"] in byid else {}),
                               **({"verdict": byid[p["id"]]["certified"]} if p["id"] in byid else {})}
                              for p in iss["precedents"]]
-    return {"status": "ok", "propositions": props_out, "checks": checks, "authorities": auth, "brief": b}
+    return {"status": "ok", "propositions": props_out, "checks": checks, "authorities": auth, "brief": b,
+            "display_pending": pending and defer_display, "clock_s": {k: round(v, 1) for k, v in clock.items()}}
 
 
-def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan.v1", workers=6, atomize=False):
+def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan.v1", workers=6, atomize=False,
+           display="inline"):
     m = memo[c]
     lst = d["candidates"][c]["memo"]
     top = [x for x in sorted(lst, key=lambda x: (-sc.get(c, {}).get(x, 1), lst.index(x))) if x in cards][:TOP]
@@ -232,9 +277,13 @@ def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan
         t = texts.get(doc)
         if not t:
             return {"certified": "no_text", "quote": ""}
-        return verify_pair_v2(holding, reg[doc]["title"], t, later_for(later, doc, c, yq))
+        return verify_pair_v2(holding, reg[doc]["title"], t, later_for(later, doc, c, yq), display=display == "inline")
+
+    def show(doc, holding, cert):
+        return display_evidence(cert, holding, reg[doc]["title"], *evidence(texts[doc], holding, later_for(later, doc, c, yq)))
     out = plan_verify_write(head, [(x, reg[x]["title"], cards[x]) for x in top], verify,
-                            log=lambda msg: print(f"  {c}: {msg}", flush=True), plan_prompt=plan_prompt, workers=workers, atomize=atomize)
+                            log=lambda msg: print(f"  {c}: {msg}", flush=True), plan_prompt=plan_prompt, workers=workers,
+                            atomize=atomize, show=None if display == "inline" else show)
     out = {"case_id": c, "top": top, **out}
     if out["status"] == "ok":
         nn = norm(nar[c])

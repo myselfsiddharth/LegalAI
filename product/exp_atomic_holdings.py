@@ -13,6 +13,8 @@ its strictness cancels in the comparison.
               verify chains with 6 workers (the old setting) vs 16, one arm after the other
   --ci        paired case bootstrap of each arm against v1, from the saved runs (no calls)
   --latency --interleave   the same 5 cases, both settings back to back per case, order alternated
+  --latency --display      the same 5 cases, 16 workers: quote display inline vs after writing (cited
+                           authorities only), back to back per case; time to brief and total
 """
 from __future__ import annotations
 
@@ -35,12 +37,13 @@ P = paths.ROOT / "product"
 COMPOUND = re.compile(r"\b(and|especially|even if|as well as|including)\b", re.I)
 
 
-def run_arm(cases, plan_prompt, workers, ctx, parallel=6, atomize=False):
+def run_arm(cases, plan_prompt, workers, ctx, parallel=6, atomize=False, display="inline"):
     reg, nar, memo, cards, d, sc, later, texts = ctx
 
     def one(c):
         t = time.time()
-        r = guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt=plan_prompt, workers=workers, atomize=atomize)
+        r = guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt=plan_prompt, workers=workers, atomize=atomize,
+                   display=display)
         return {**r, "secs": round(time.time() - t, 1)}
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         return list(pool.map(one, cases))
@@ -95,11 +98,20 @@ def paired_ci(base="prop_plan.v1", n_boot=5000, seed=0):
     return out
 
 
+def keep_old(res, key):
+    """Runs before 2026-10-21 22:45 were served partly from Voyager's proxy cache (identical requests in a
+    back-to-back pair answered in ~0.07 s); keep them, labelled, rather than overwrite."""
+    if key in res and "proxy_cache_bypassed" not in res[key]:
+        res[key + "_proxy_cached"] = res.pop(key)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=30)
     ap.add_argument("--latency", action="store_true")
     ap.add_argument("--interleave", action="store_true", help="with --latency: each case under both settings back to back")
+    ap.add_argument("--display", action="store_true", help="with --latency: quote display inline vs after writing, 16 workers")
     ap.add_argument("--atomize", action="store_true", help="add the enforced holding_core arm to the saved results")
     ap.add_argument("--ci", action="store_true", help="paired case bootstrap of each arm against v1 from the saved runs")
     args = ap.parse_args()
@@ -119,10 +131,51 @@ def main():
         texts = load_texts({x for c in cases for x in d["candidates"][c]["memo"]})
         ctx = (reg, nar, memo, cards, d, sc, later, texts)
         out = P / "experiments" / "verify_latency.json"
+        if args.display:
+            # display inline (every holding's quote check between verifying and writing) against display after
+            # writing for cited authorities only; same 5 cases, back to back, order alternated
+            res = keep_old(json.loads(out.read_text()), "display_after_writing")
+            pairs, runs = [], []
+            for i, c in enumerate(cases):
+                p = {"case_id": c}
+                for mode in (("inline", "after") if i % 2 == 0 else ("after", "inline")):
+                    r = run_arm([c], "prop_plan.v1", 16, ctx, parallel=1, display=mode)[0]
+                    ck = r.get("clock_s", {})
+                    cited = {(x["doc"], x["holding"]) for iss in r.get("brief", {}).get("issues", [])
+                             for x in iss["precedents"] if x.get("certified")}
+                    byk = {(ch.get("doc"), ch["holding"]): ch for ch in r.get("checks", [])}
+                    cov = [byk[k].get("quote_coverage") for k in cited if k in byk]
+                    p[mode] = {"total_s": r["secs"], "status": r["status"],
+                               "brief_ready_s": round(ck.get("plan", 0) + ck.get("verify", 0) + ck.get("write", 0), 1),
+                               "clock_s": ck, "authorities": len(r.get("authorities", [])), "cited": len(cited),
+                               "holdings_displayed": sum(1 for ch in r.get("checks", []) if ch.get("quote_coverage")),
+                               "cited_coverage": dict(Counter(cov))}
+                    runs.append({"case_id": c, "mode": mode, **r})
+                print(p, flush=True)
+                pairs.append(p)
+            ok = [q for q in pairs if q["inline"]["status"] == q["after"]["status"] == "ok"]
+
+            def med(m, k):
+                return float(np.median([q[m][k] for q in ok]))
+            cov = {m: Counter() for m in ("inline", "after")}
+            for q in ok:
+                for m in cov:
+                    cov[m].update(q[m]["cited_coverage"])
+            res["display_after_writing"] = {
+                "pairs": pairs, "n_ok": len(ok), "proxy_cache_bypassed": True,
+                "median_brief_ready_s": {"inline": med("inline", "brief_ready_s"), "after": med("after", "brief_ready_s")},
+                "median_total_s": {"inline": med("inline", "total_s"), "after": med("after", "total_s")},
+                "holdings_displayed": {m: sum(q[m]["holdings_displayed"] for q in ok) for m in cov},
+                "cited_coverage": {m: dict(c) for m, c in cov.items()}}
+            out.write_text(json.dumps(res, indent=1))
+            with open(P / "data" / "display_latency_runs.jsonl", "w") as f:
+                f.write("".join(json.dumps(x) + "\n" for x in runs))
+            print(json.dumps({k: v for k, v in res["display_after_writing"].items() if k != "pairs"}, indent=1))
+            return
         if args.interleave:
             # the sequential run had a faster endpoint during its second arm (median call 28 s -> 21 s), so run
             # each case under both settings back to back, alternating which goes first, and keep the clock
-            res = json.loads(out.read_text())
+            res = keep_old(json.loads(out.read_text()), "interleaved")
             pairs = []
             for i, c in enumerate(cases):
                 p = {"case_id": c}
@@ -136,7 +189,7 @@ def main():
             res["interleaved"] = {"pairs": pairs, "median_w6": float(np.median([p["w6"] for p in pairs])),
                                   "median_w16": float(np.median([p["w16"] for p in pairs])),
                                   "median_ratio_w16_over_w6": float(np.median(ratio)),
-                                  "faster_with_16": sum(r < 1 for r in ratio)}
+                                  "faster_with_16": sum(r < 1 for r in ratio), "proxy_cache_bypassed": True}
             out.write_text(json.dumps(res, indent=1))
             print(json.dumps(res["interleaved"], indent=1))
             return

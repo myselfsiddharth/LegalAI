@@ -18,6 +18,10 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
                          is checked against the judgment by verifier_v2 (glm-5-3, court's own words, 8
                          passages, gpt-oss-120b rescue); brief.v4 is written only from the survivors.
                          (Until 2026-10-21: brief.v2 over P1..P8, then verify_pair v1 after writing.)
+  7b. quote display      B9: for each authority the brief CITES, does the quote shown carry the whole
+                         holding? Re-pick up to three spans, name what stays unshown. Runs after the brief
+                         is written (it used to sit between verifying and writing); the app shows the
+                         brief first and fills this in (`analyse(defer_display=True)`, then show_evidence).
   8. certification       every precedent id, quoted fact and provision checked mechanically
 
 `as_of_year` restricts every authority to cases decided before that year (evaluation); `exclude`
@@ -39,8 +43,8 @@ from src.authorities.precedent_retrieve import rrf
 from src.authorities.retrieval import BM25Index, scrub_citations
 from src.llm import client
 from product.brief import norm
-from product.guided_brief import plan_verify_write
-from product.verifier_v2 import ACCEPT, verify_pair_v2
+from product.guided_brief import display_cited, plan_verify_write
+from product.verifier_v2 import ACCEPT, display_evidence, evidence, verify_pair_v2
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
 from product.rerank import score_batch
@@ -168,7 +172,10 @@ class LexGraph:
         return out
 
     # ---------------------------------------------------------------- the whole thing
-    def analyse(self, narrative: str, as_of_year: int | None = None, exclude: tuple = ()) -> dict:
+    def analyse(self, narrative: str, as_of_year: int | None = None, exclude: tuple = (),
+                defer_display: bool = False) -> dict:
+        """defer_display: return as soon as the brief is written, with `display_pending` set; the
+        caller then runs show_evidence(out) (the app does, after drawing the brief)."""
         self._as_of = as_of_year
         t = {}
         exclude = set(exclude)
@@ -212,10 +219,41 @@ class LexGraph:
         elements = fe.result()
         bg.shutdown(wait=False)
         t["brief(+elements tail)"] = time.time() - t0
-        return {"memo": m, "precedents": prec, "provisions": provisions, "elements": elements,
-                "brief": brief, "certification": cert, "timings_s": {k: round(v, 1) for k, v in t.items()},
-                "more_precedents": [{"doc_id": d, "title": self.titles[d], "year": self.years[d],
-                                     "relevance": sc.get(d)} for d in ranked[TOP_BRIEF:20]]}
+        out = {"memo": m, "precedents": prec, "provisions": provisions, "elements": elements,
+               "brief": brief, "certification": cert, "timings_s": {k: round(v, 1) for k, v in t.items()},
+               "as_of_year": as_of_year, "display_pending": bool(brief),
+               "more_precedents": [{"doc_id": d, "title": self.titles[d], "year": self.years[d],
+                                    "relevance": sc.get(d)} for d in ranked[TOP_BRIEF:20]]}
+        if not defer_display:
+            self.show_evidence(out)
+        return out
+
+    def show_evidence(self, out: dict) -> dict:
+        """B9 display for every certified authority the brief cites, in place: up to three quotes of the
+        Court's words and `missing` -- what they do not show. Never changes a certification."""
+        if not out.get("display_pending"):
+            return out
+        t0 = time.time()
+        as_of = out.get("as_of_year")
+        doc_of = {p["id"]: p["doc_id"] for p in out["precedents"]}
+        title = {p["doc_id"]: p["title"] for p in out["precedents"]}
+        rows = [x for iss in out["brief"]["issues"] for x in iss.get("precedents_checked", [])
+                if x["certified"] in ACCEPT and x.get("proposition") and x["ref"] in doc_of]
+
+        def show(doc, holding, cert):
+            text = self.text(doc)
+            if not text:
+                return {**cert, "quotes": [cert["quote"]], "missing": ""}
+            extra = [t for y, t in self.later.get(doc, []) if as_of is None or (y and y < as_of)]
+            return display_evidence(cert, holding, title[doc], *evidence(text, holding, extra))
+        got = display_cited([(doc_of[x["ref"]], x["proposition"], {"certified": x["certified"], "quote": x["quote"]})
+                             for x in rows], show)
+        for x in rows:
+            g = got[(doc_of[x["ref"]], x["proposition"])]
+            x.update(quotes=g["quotes"], missing=g.get("missing", ""), quote_coverage=g.get("quote_coverage"))
+        out["timings_s"]["quote display"] = round(time.time() - t0, 1)
+        out["display_pending"] = False
+        return out
 
     def _brief(self, narrative: str, m: dict, prec: list, provisions: list) -> tuple[dict | None, dict]:
         """Verify first, then write (guided_brief.plan_verify_write): plan the propositions, check each
@@ -233,7 +271,7 @@ class LexGraph:
             if not text:
                 return {"certified": "no_text", "quote": ""}
             extra = [t for y, t in self.later.get(doc, []) if as_of is None or (y and y < as_of)]
-            return verify_pair_v2(holding, bydoc[doc]["title"], text, extra)
+            return verify_pair_v2(holding, bydoc[doc]["title"], text, extra, display=False)   # display: show_evidence
         items = [(p["doc_id"], p["title"], p["card"]) for p in prec if p["card"]]
         ref_of = {p["doc_id"]: p["id"] for p in prec}   # planner numbers carded items only; map back by doc
         r = plan_verify_write(head, items, verify, provisions)

@@ -1928,6 +1928,81 @@ the brief from the certified holdings first and run the quote display afterwards
 the brief cites. Not yet built.
 \end{sloppypar}
 
+\begin{sloppypar}
+\paragraph{Correction (2026-10-22): Voyager has its own response cache} Both runs above were partly
+served from cache, though not ours. Voyager is a LiteLLM proxy that caches responses itself: an
+identical request comes back in about 0.07\,s (response header \code{x-litellm-cache-key}), and our call log
+recorded these as uncached calls because, to our client, they were. In a back-to-back pair the second
+arm sends the same planner request as the first (and, when the plan matches, the same verifier
+requests), so it could get them free. The call log shows planner calls of 0.07--0.09\,s with token
+counts identical to the call just before. \code{VOYAGER\_NO\_CACHE=1} now also sends
+\code{cache: \{no-cache: true\}}, which the proxy honours (a repeated probe took 1.8\,s instead of
+0.07\,s). Both comparisons were rerun with it. The earlier results stay in
+\code{verify\_latency.json} under \code{*\_proxy\_cached}.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{proxy cache bypassed} & \textbf{6 workers} & \textbf{16 workers} & \textbf{16 faster in} \\
+\midrule
+Median brief (5 cases, back to back) & 259\,s & 332\,s & 1 of 5 \\
+Ratio 16/6 per case & \multicolumn{2}{r}{1.12, 1.32, 1.74, 0.84, 1.02} & median 1.12 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{verify\_latency.json}, key \code{interleaved}. With every call reaching the
+model, 16 workers is no faster, and possibly slower: more concurrent requests may queue at the
+endpoint. The 14\% gain reported above was the cache.}
+\end{center}
+
+\paragraph{Quote display after writing (built 2026-10-22)} The structural fix proposed above is now the
+product's order. Verification certifies only, the writer gets the certifying quote, and the B9 display
+(\code{display\_cited}) runs afterwards, only for authorities the brief \emph{cites}. In the app the
+brief is drawn first (\code{analyse(defer\_display=True)}). \code{LexGraph.show\_evidence} then fills in
+the quotes and the ``read the judgment for'' notes, and the page redraws. Timed against the old
+order on the same 5 cases, back to back, alternating which went first, proxy cache bypassed,
+16 workers in both:
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{display inline (old)} & \textbf{display after writing (new)} \\
+\midrule
+Median time until the brief is ready & 248\,s & \textbf{145\,s} \\
+\quad per case & 298, 266, 185, 247, 248 & 154, 160, 142, 145, 125 \\
+Median time including quote display & 248\,s & 246\,s \\
+Holdings sent through the display chain & 51 & 38 \\
+Cited authorities, quotes show every part & 29 / 39 & 28 / 35 \\
+Median plan / verify / write / display (s) & 51 / 120 / 71 / --- & 48 / 24 / 68 / 111 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{verify\_latency.json}, key \code{display\_after\_writing}; per-run records in
+\code{product/data/display\_latency\_runs.jsonl}. Coverage judged by \code{quote\_check.v2} (AI judge).}
+\end{center}
+
+\begin{sloppypar}
+\begin{itemize}
+\item \textbf{The lawyer sees the brief 42\% sooner} (median 248\,s $\rightarrow$ 145\,s). It was faster in
+all five cases.
+\item \textbf{Total time does not change.} The display now waits for the writer instead of running before
+it, and it costs about what the inline chain did. A quarter fewer holdings are displayed (38 against
+51), because uncited survivors are skipped.
+\item \textbf{Display quality holds.} 80\% of cited authorities have quotes that show every part,
+against 74\% inline. The difference is within noise; it is the same function on the same kind of
+holding.
+\item \textbf{Where the time goes now.} Planning (about 48\,s) and writing (about 68\,s) are single long
+generations by qwen3-235b, and certifying takes about 24\,s. The next gains are running the display
+while the writer runs (total time would become plan + verify + the longer of write and display,
+about 180\,s), and a faster writer. Neither is built.
+\item End-to-end check through \code{pipeline.py}: a held-out story runs with \code{defer\_display=True},
+comes back with the display pending, is completed by \code{show\_evidence}, serialises, and exports to
+Word. Three offline tests (\code{tests/test\_display\_order.py}) pin the order. Only cited authorities
+are displayed, certifications never change, and a deferred run leaves the display to the caller.
+\end{itemize}
+\end{sloppypar}
+
 \paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
 22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
 set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
@@ -2341,6 +2416,15 @@ signal.''
  & \textbf{Corrected.} The endpoint sped up between the arms; timed back to back per case the gain is
    about 14\% (256\,s $\rightarrow$ 220\,s, 4 of 5 cases faster). Shipped, but not a fix
    (§\ref{sec:atomic}). \\
+\addlinespace
+``\ldots\ about 14\% faster, timed back to back.''
+ & \textbf{Withdrawn (2026-10-22).} Voyager's proxy cache served the second arm of each pair. With it
+   bypassed, 16 workers is no faster (median 332\,s against 259\,s, faster in 1 of 5). It stays at 16
+   because the shipped order was timed with it (§\ref{sec:atomic}). \\
+\addlinespace
+``Showing the brief before the quote display makes the tool faster.''
+ & \textbf{For the lawyer's first view, yes; in total, no.} The brief is ready in 145\,s against 248\,s,
+   faster in 5 of 5; the total with quotes is unchanged (246\,s against 248\,s) (§\ref{sec:atomic}). \\
 \bottomrule
 \end{longtable}
 }
@@ -2466,7 +2550,7 @@ python -m product.verifier\_v2 --gold \quad\textit{(or --rescore: no model calls
 caffeinate -dimsu python -u -m product.guided\_brief\\
 python -m product.exp\_quote\_sufficiency v2\\
 caffeinate -dimsu python -u -m product.exp\_atomic\_holdings \quad\textit{(then --atomize; --ci: no calls)}\\
-VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\textit{(then --interleave)}\\
+VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\textit{(then --interleave, --display)}\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

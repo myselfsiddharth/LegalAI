@@ -69,7 +69,8 @@ with st.sidebar:
                 rec = json.loads(pick.read_text())
                 st.session_state.update(out=rec["out"], story=rec["story"], matter=rec["matter"], case=None)
     st.divider()
-    st.caption("Each run makes ~10 model calls on ASU Voyager and takes about a minute.")
+    st.caption("Each run makes a few dozen model calls on ASU Voyager. The brief appears in a few minutes; "
+               "the quotes under each authority are then checked and filled in.")
 
 default = ex[case_id]["narrative"] if case_id else st.session_state.get("story", "")
 matter = st.text_input("Matter name", value=st.session_state.get("matter", ""),
@@ -81,7 +82,7 @@ go = st.button("Prepare brief", type="primary", disabled=not story.strip())
 
 if go:
     with st.spinner("Spotting issues, searching 6,911 judgments, reranking, checking good law, drafting…"):
-        st.session_state["out"] = engine().analyse(story, as_of_year=as_of, exclude=exclude)
+        st.session_state["out"] = engine().analyse(story, as_of_year=as_of, exclude=exclude, defer_display=True)
         st.session_state.update(case=case_id, story=story, matter=matter)
 
 out = st.session_state.get("out")
@@ -104,7 +105,10 @@ if out:
     c[0].metric("Precedents certified", f"{cert.get('precedent_ok', 0)}/{cert.get('precedent_ok', 0) + cert.get('precedent_refused', 0)}")
     c[1].metric("Facts quoted verbatim", f"{cert.get('fact_ok', 0)}/{cert.get('fact_ok', 0) + cert.get('fact_refused', 0)}")
     c[2].metric("Provisions from prediction", f"{cert.get('provision_ok', 0)}/{cert.get('provision_ok', 0) + cert.get('provision_unverified', 0)}")
-    c[3].metric("Time", f"{sum(out['timings_s'].values()):.0f}s")
+    tm = out["timings_s"]
+    c[3].metric("Time", f"{sum(v for k, v in tm.items() if k != 'quote display'):.0f}s",
+                help="Until the brief was ready" + (f"; quotes then checked in {tm['quote display']:.0f}s"
+                                                    if "quote display" in tm else ""))
     a, b2 = st.columns(2)
     name = st.session_state.get("matter") or "brief"
     a.download_button("Download brief (.docx)", to_docx(out, st.session_state.get("story", ""), name),
@@ -148,6 +152,8 @@ if out:
                                                 st.caption(f"> “{q[:300]}”")
                                         if x.get("missing"):
                                             st.caption(f"ℹ️ Not visible in the quoted words — read the judgment for: {x['missing']}")
+                                        elif out.get("display_pending"):
+                                            st.caption("⏳ Checking whether these words show the whole holding…")
                             else:
                                 st.markdown(f"❌ `{x['ref']}` — refused: not among the retrieved precedents")
                     if iss.get("provisions_checked"):
@@ -216,3 +222,10 @@ if out:
                 st.markdown(f"- {x}")
         st.caption("Provisions named in the memo are the model's suggestions and are NOT verified; only 21% "
                    "matched what courts relied on in evaluation. The brief uses predicted provisions instead.")
+
+# B9 display runs after the brief is on screen: the quote checks for cited authorities took most of a
+# run's time when they sat between verifying and writing (product/experiments/verify_latency.json)
+if out and out.get("display_pending"):
+    with st.spinner("Checking that the Court's words shown carry each holding…"):
+        engine().show_evidence(out)
+    st.rerun()
