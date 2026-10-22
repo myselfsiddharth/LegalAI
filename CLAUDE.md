@@ -53,7 +53,7 @@ let anyone write "we broke the benchmark"; `writeup/` says exactly what is defen
 ## The product (from 2026-10-16): a research-brief tool for litigators
 
 Direction set by the user: a world-class legal AI for **lawyers**, not class deliverables. Code in
-`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then the brief in ~2.5 min and its quotes ~1.5 min later; ~60 s before the B9 display checks).
+`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then the brief in ~2.5 min from pasting the story, its quotes 1-4 min later; ~60 s before the B9 display checks).
 `product/pipeline.py` is the single entry point: `LexGraph().analyse(story)`.
 
 Evaluated on 93 held-out cases retold as **client narratives** (no court history, statute numbers or
@@ -76,6 +76,9 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | one point per holding (prop_plan.v2 / + holding_core rewrite), 30 cases | first-quote coverage vs v1 | prompt alone: no change (28.7 vs 29.2 words); enforced: +4.2 pp [-0.4, +9.2], displayed -1.8, +7 unsupported props -- **not shipped** |
 | verify-step workers 6 -> 16 (5 cases back to back, Voyager proxy cache bypassed) | median seconds per brief | 259 -> 332, faster in 1/5 -- **no gain**. Earlier "-14%" and "halved" were Voyager's own proxy cache answering the second arm |
 | quote display after writing, cited authorities only (live since 10-22) | median time until the brief is ready | **248 -> 145 s** (5/5 faster); total with quotes unchanged (248 vs 246); 51 -> 38 holdings displayed; coverage 29/39 vs 28/35 |
+| quote display started with the writer (live since 10-22) | median wait for quotes after the brief | 130 -> 64 s (5/5 lower); brief-ready and total within endpoint noise; 47 vs 40 holdings displayed |
+| fast writers on brief.v3 (12 pairs vs qwen3-235b, glm-5-3 judge both orders + blind AI read) | wins / faithfulness errors | qwen3-30b (14 s): lost 12/12, 30 vs 5 errors despite passing every mechanical check. **gemma4-31b (20 s): 3-3-6, 2.5 vs 12.5 errors -- live writer since 10-22**; covers fewer issues |
+| live pipeline end to end, gemma writer (3 stories, caches bypassed) | time from story to brief on screen | 122 / 145 / 166 s; quotes +77-220 s; all citations, facts, provisions pass |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and

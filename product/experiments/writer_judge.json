@@ -1,0 +1,29 @@
+{
+ "judge": "glm-5-3",
+ "prompt": "writer_judge.v1",
+ "baseline": "qwen3-235b-a22b-instruct-2507",
+ "per_model": {
+  "qwen3-30b-a3b-instruct-2507": {
+   "pairs": 12,
+   "base_wins": 12,
+   "cand_wins": 0,
+   "ties_or_order_flips": 0,
+   "faith_errors_base": 5.0,
+   "faith_errors_cand": 30.0
+  },
+  "gemma4-31b-it": {
+   "pairs": 12,
+   "base_wins": 3,
+   "cand_wins": 3,
+   "ties_or_order_flips": 6,
+   "faith_errors_base": 12.5,
+   "faith_errors_cand": 2.5
+  }
+ },
+ "agreement_with_blind_ai_read": {
+  "pairs": 12,
+  "same_winner": 10,
+  "judge_tie_or_flip": 0,
+  "opposite": 2
+ }
+}

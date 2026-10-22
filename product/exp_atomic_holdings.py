@@ -15,6 +15,7 @@ its strictness cancels in the comparison.
   --latency --interleave   the same 5 cases, both settings back to back per case, order alternated
   --latency --display      the same 5 cases, 16 workers: quote display inline vs after writing (cited
                            authorities only), back to back per case; time to brief and total
+                           (--modes after,concurrent: display started with the writer, every survivor)
 """
 from __future__ import annotations
 
@@ -111,7 +112,8 @@ def main():
     ap.add_argument("--n", type=int, default=30)
     ap.add_argument("--latency", action="store_true")
     ap.add_argument("--interleave", action="store_true", help="with --latency: each case under both settings back to back")
-    ap.add_argument("--display", action="store_true", help="with --latency: quote display inline vs after writing, 16 workers")
+    ap.add_argument("--display", action="store_true", help="with --latency: two quote-display orders, 16 workers")
+    ap.add_argument("--modes", default="inline,after", help="with --display: two of inline, after, concurrent")
     ap.add_argument("--atomize", action="store_true", help="add the enforced holding_core arm to the saved results")
     ap.add_argument("--ci", action="store_true", help="paired case bootstrap of each arm against v1 from the saved runs")
     args = ap.parse_args()
@@ -134,11 +136,13 @@ def main():
         if args.display:
             # display inline (every holding's quote check between verifying and writing) against display after
             # writing for cited authorities only; same 5 cases, back to back, order alternated
-            res = keep_old(json.loads(out.read_text()), "display_after_writing")
+            m1, m2 = args.modes.split(",")
+            key = "display_after_writing" if (m1, m2) == ("inline", "after") else f"display_{m1}_vs_{m2}"
+            res = keep_old(json.loads(out.read_text()), key)
             pairs, runs = [], []
             for i, c in enumerate(cases):
                 p = {"case_id": c}
-                for mode in (("inline", "after") if i % 2 == 0 else ("after", "inline")):
+                for mode in ((m1, m2) if i % 2 == 0 else (m2, m1)):
                     r = run_arm([c], "prop_plan.v1", 16, ctx, parallel=1, display=mode)[0]
                     ck = r.get("clock_s", {})
                     cited = {(x["doc"], x["holding"]) for iss in r.get("brief", {}).get("issues", [])
@@ -153,24 +157,24 @@ def main():
                     runs.append({"case_id": c, "mode": mode, **r})
                 print(p, flush=True)
                 pairs.append(p)
-            ok = [q for q in pairs if q["inline"]["status"] == q["after"]["status"] == "ok"]
+            ok = [q for q in pairs if q[m1]["status"] == q[m2]["status"] == "ok"]
 
             def med(m, k):
                 return float(np.median([q[m][k] for q in ok]))
-            cov = {m: Counter() for m in ("inline", "after")}
+            cov = {m: Counter() for m in (m1, m2)}
             for q in ok:
                 for m in cov:
                     cov[m].update(q[m]["cited_coverage"])
-            res["display_after_writing"] = {
+            res[key] = {
                 "pairs": pairs, "n_ok": len(ok), "proxy_cache_bypassed": True,
-                "median_brief_ready_s": {"inline": med("inline", "brief_ready_s"), "after": med("after", "brief_ready_s")},
-                "median_total_s": {"inline": med("inline", "total_s"), "after": med("after", "total_s")},
+                "median_brief_ready_s": {m: med(m, "brief_ready_s") for m in (m1, m2)},
+                "median_total_s": {m: med(m, "total_s") for m in (m1, m2)},
                 "holdings_displayed": {m: sum(q[m]["holdings_displayed"] for q in ok) for m in cov},
                 "cited_coverage": {m: dict(c) for m, c in cov.items()}}
             out.write_text(json.dumps(res, indent=1))
-            with open(P / "data" / "display_latency_runs.jsonl", "w") as f:
+            with open(P / "data" / ("display_latency_runs.jsonl" if key == "display_after_writing" else f"{key}_runs.jsonl"), "w") as f:
                 f.write("".join(json.dumps(x) + "\n" for x in runs))
-            print(json.dumps({k: v for k, v in res["display_after_writing"].items() if k != "pairs"}, indent=1))
+            print(json.dumps({k: v for k, v in res[key].items() if k != "pairs"}, indent=1))
             return
         if args.interleave:
             # the sequential run had a faster endpoint during its second arm (median call 28 s -> 21 s), so run

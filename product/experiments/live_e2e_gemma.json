@@ -1,0 +1,87 @@
+{
+ "what": "live pipeline (pipeline.LexGraph.analyse, defer_display=True, then show_evidence), gemma4-31b-it writer, brief.v4, concurrent display; 3 held-out stories as of their year; VOYAGER_NO_CACHE=1 (both caches bypassed)",
+ "date": "2026-10-22",
+ "runs": [
+  {
+   "case_id": "1153435",
+   "brief_ready_s": 122.4,
+   "total_s": 341.9,
+   "pending_at_ready": true,
+   "timings": {
+    "memo": 18.6,
+    "retrieve+rerank": 14.2,
+    "brief(+elements tail)": 89.6,
+    "quote display": 219.5
+   },
+   "issues": 3,
+   "precedent_ok/refused": [
+    9,
+    0
+   ],
+   "facts_ok/refused": [
+    7,
+    0
+   ],
+   "provisions_ok/unverified": [
+    4,
+    0
+   ],
+   "cited_with_quotes_checked": 9,
+   "cited": 9
+  },
+  {
+   "case_id": "120765903",
+   "brief_ready_s": 144.6,
+   "total_s": 333.9,
+   "pending_at_ready": true,
+   "timings": {
+    "memo": 54.1,
+    "retrieve+rerank": 13.8,
+    "brief(+elements tail)": 76.6,
+    "quote display": 189.3
+   },
+   "issues": 2,
+   "precedent_ok/refused": [
+    6,
+    0
+   ],
+   "facts_ok/refused": [
+    3,
+    0
+   ],
+   "provisions_ok/unverified": [
+    2,
+    0
+   ],
+   "cited_with_quotes_checked": 6,
+   "cited": 6
+  },
+  {
+   "case_id": "1223097",
+   "brief_ready_s": 166.4,
+   "total_s": 243.7,
+   "pending_at_ready": true,
+   "timings": {
+    "memo": 17.6,
+    "retrieve+rerank": 13.2,
+    "brief(+elements tail)": 135.5,
+    "quote display": 77.3
+   },
+   "issues": 3,
+   "precedent_ok/refused": [
+    6,
+    0
+   ],
+   "facts_ok/refused": [
+    3,
+    0
+   ],
+   "provisions_ok/unverified": [
+    3,
+    0
+   ],
+   "cited_with_quotes_checked": 6,
+   "cited": 6
+  }
+ ]
+}

@@ -2003,6 +2003,153 @@ are displayed, certifications never change, and a deferred run leaves the displa
 \end{itemize}
 \end{sloppypar}
 
+\subsection{Quote display alongside the writer, and a faster writer (2026-10-22)}\label{sec:writer}
+
+\begin{sloppypar}
+\paragraph{Display started with the writer} The writer gets only the certifying quote either way, so
+the display does not need to wait for it. With \code{concurrent=True} (now the default),
+\code{plan\_verify\_write} starts the display for \emph{every} certified holding at the moment the
+writer starts. The pipeline keeps the running work in the engine (\code{display\_job}), and
+\code{show\_evidence} collects it, computing anything not started (a saved matter, say). Timed against
+display-after-writing on the same 5 cases, back to back, order alternated, proxy cache bypassed:
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{after writing} & \textbf{alongside the writer} \\
+\midrule
+Median wait for quotes once the brief is ready & 130\,s & \textbf{64\,s} \\
+\quad per case & 135, 130, 55, 101, 178 & 39, 116, 22, 76, 64 \\
+Median time until the brief is ready & 164\,s & 186\,s \\
+Median total & 298\,s & 299\,s \\
+Holdings displayed & 40 & 47 \\
+Cited authorities, quotes show every part & 28 / 36 & 25 / 35 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{verify\_latency.json}, key \code{display\_after\_vs\_concurrent}; runs in
+\code{product/data/display\_after\_vs\_concurrent\_runs.jsonl}.}
+\end{center}
+
+\begin{sloppypar}
+The wait after the brief roughly halves, and it fell in all five cases. The writer is not slowed (62--76\,s with the
+display running alongside, against 59--154\,s without). At $n=5$, brief-ready time and total time
+are dominated by the endpoint: single planner calls in this run took 38 to 178\,s, and the
+certifying step 19 to 102\,s. So no change in either can be claimed. The cost is displaying uncited
+survivors (47 holdings against 40). Shipped.
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{A faster writer} The brief itself is one generation by qwen3-235b of about 1,000 tokens,
+68\,s at the median. \code{product/exp\_writer.py} gave nine other Voyager models the identical
+\code{brief.v3} input (\code{writer\_body} over stored verify-first runs), one call at a time, caches
+bypassed. Four reasoning models produced no parsed brief within the deadline (deepseek-v4-1-flash,
+qwen36-35b-a3b, glm-5-3-flash, qwen35-122b-a10b; 94--390\,s per call). Five did, and all five pass
+every mechanical check:
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{writer} & \textbf{s} & \textbf{tok/s} & \textbf{bad ids} & \textbf{auth.\ used} & \textbf{verbatim} \\
+\midrule
+qwen3-235b (until now) & $\approx$68 & $\approx$15 & --- & --- & --- \\
+qwen3-30b-a3b (12 cases) & 14.0 & 101 & 0 & 68\% & 98\% \\
+llama4-scout-17b (6) & 11.0 & 62 & 0 & 58\% & 91\% \\
+llama4-maverick-17b (6) & 15.0 & 51 & 0 & 73\% & 100\% \\
+gemma4-31b-it (12) & 20.1 & 39 & 0 & 71\% & 100\% \\
+mimo-v2-6-flash (6) & 62.5 & 35 & 0 & 100\% & 97\% \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/writer\_speed.json}. The qwen3-235b time is the write
+step of the timing runs above.}
+\end{center}
+
+\begin{sloppypar}
+\paragraph{Mechanical checks are not quality} The two strongest fast writers were each paired with the
+shipped writer's brief for the same input, 12 cases each (\code{product/exp\_writer\_judge.py}). Two AI
+readers judged them:
+\end{sloppypar}
+\begin{itemize}
+\item \textbf{A blind read of the 12 qwen3-30b pairs} (claude-opus-5-5, A/B order randomised, key held
+apart; \code{product/data/writer\_judge\_gold.jsonl}). It counts faithfulness errors (facts the story does
+not contain, authorities cited for what they do not hold, unsupported law asserted as settled, the
+opponent's point argued for the client), then picks the brief a litigator would rather have. The
+blind read was meant to cover gemma4 too. It stopped there: the shipped writer's brief for each
+case appears in both sets, so the second set could no longer be read blind.
+\item \textbf{An independent judge} (glm-5-3, of neither family; \code{writer\_judge.v1}), run on all
+24 pairs in \emph{both} orders. A pair counts as a win only if the same brief wins both times. It
+agrees with the blind read on 10 of the 12 qwen3-30b pairs.
+\end{itemize}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\textbf{writer} & \textbf{reader} & \textbf{235b} & \textbf{cand.} & \textbf{tie} & \textbf{errors 235b / cand.} \\
+\midrule
+qwen3-30b & blind read & 10 & 2 & --- & 4 / 20 \\
+qwen3-30b & glm-5-3 & 12 & 0 & 0 & 5 / 30 \\
+gemma4-31b & glm-5-3 & 3 & 3 & 6 & 12.5 / \textbf{2.5} \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Wins for the shipped writer (235b) and the candidate; a tie includes a pair whose
+winner changed with the order. \code{product/experiments/writer\_judge.json}; per-pair verdicts and reasons in
+\code{product/data/writer\_judge\_runs.jsonl}. AI judgements, not a lawyer's.}
+\end{center}
+
+\begin{sloppypar}
+\begin{itemize}
+\item \textbf{qwen3-30b is fast and worse.} It loses 10 of 12 to the blind read (sign test
+$p\approx0.04$) and 12 of 12 to the judge. It makes five to six times the faithfulness errors. In the
+blind read's notes it invents facts (a Rule 8 notice never served, successive lettings that never
+happened, possession that was never delivered), cites authorities for points they do not make, and
+once argues the opponent's case as the client's (an adverse unregistered deed called admissible).
+Every one of these briefs passed the mechanical checks.
+\item \textbf{gemma4-31b is level on preference and more faithful.} Its error count is lower than the
+shipped writer's in 9 of the 12 pairs and higher in one (0.5 against 0). When the shipped writer
+wins, the judge's reason is coverage: gemma4 addresses fewer of the memo's issues (3.25 per brief
+against about 4).
+\item \textbf{Decision.} gemma4-31b-it writes the live brief (\code{LIVE\_WRITER}). The planner stays
+on qwen3-235b. \code{plan\_verify\_write} takes the writer as a parameter, and the evaluation code keeps
+qwen3-235b, so every recorded result reproduces. Expected saving: about 48\,s off the time until the
+brief is ready. Open: whether gemma4's narrower coverage matters to a lawyer (B7). The pairwise test
+was run on \code{brief.v3}, and the live product uses \code{brief.v4} (with provisions), which is
+checked end to end below.
+\end{itemize}
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{End to end, as a lawyer would run it} Three held-out stories through \code{pipeline.py} (memo,
+retrieval, rerank, plan, verify, \code{brief.v4} by gemma4, display alongside), caches bypassed
+(\code{product/experiments/live\_e2e\_gemma.json}):
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{story} & \textbf{brief} & \textbf{quotes} & \textbf{issues} & \textbf{citations} & \textbf{facts, provisions} \\
+\midrule
+1153435 & 122\,s & +220\,s & 3 & 9 / 9 & 7 / 7, 4 / 4 \\
+120765903 & 145\,s & +189\,s & 2 & 6 / 6 & 3 / 3, 2 / 2 \\
+1223097 & 166\,s & +77\,s & 3 & 6 / 6 & 3 / 3, 3 / 3 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{sloppypar}
+From pasting the story to reading the brief now takes a median 145\,s, everything included; on
+2026-10-21 the brief alone took about 250\,s. \code{brief.v4} works with gemma4: every precedent, fact
+and provision passed its mechanical check. Two things remain. First, the quotes now take longer than
+the brief. With a 20\,s writer there is little writing time left to overlap, so the display chain
+itself (check, re-pick, check: three calls in sequence on the two busiest endpoint models) is the long
+pole. Second, gemma4 writes two or three issues where qwen3-235b wrote about four. Both are the next
+targets.
+\end{sloppypar}
+
 \paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
 22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
 set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
@@ -2425,6 +2572,14 @@ signal.''
 ``Showing the brief before the quote display makes the tool faster.''
  & \textbf{For the lawyer's first view, yes; in total, no.} The brief is ready in 145\,s against 248\,s,
    faster in 5 of 5; the total with quotes is unchanged (246\,s against 248\,s) (§\ref{sec:atomic}). \\
+\addlinespace
+``A writer that passes every mechanical check is good enough.''
+ & \textbf{No.} qwen3-30b passed them all (no invalid ids, 98\% verbatim facts) and lost 12 of 12 pairwise
+   to the shipped writer, with five to six times the faithfulness errors (§\ref{sec:writer}). \\
+\addlinespace
+``A faster writer must be a worse one.''
+ & \textbf{Not for gemma4-31b.} 20\,s against 68\,s, level on pairwise preference (3--3, 6 ties or order
+   flips), fewer faithfulness errors (2.5 against 12.5); it covers fewer issues. AI judge, 12 pairs. \\
 \bottomrule
 \end{longtable}
 }
@@ -2551,6 +2706,7 @@ caffeinate -dimsu python -u -m product.guided\_brief\\
 python -m product.exp\_quote\_sufficiency v2\\
 caffeinate -dimsu python -u -m product.exp\_atomic\_holdings \quad\textit{(then --atomize; --ci: no calls)}\\
 VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\textit{(then --interleave, --display)}\\
+VOYAGER\_NO\_CACHE=1 python -m product.exp\_writer; python -m product.exp\_writer\_judge\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

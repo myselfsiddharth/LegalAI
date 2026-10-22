@@ -44,7 +44,11 @@ P = paths.ROOT / "product"
 OUT = P / "data" / "guided_briefs.jsonl"
 RECHECK = P / "data" / "briefs_v2_recheck_v2.jsonl"
 EXP = P / "experiments" / "guided_brief.json"
-WRITER = "qwen3-235b-a22b-instruct-2507"
+WRITER = "qwen3-235b-a22b-instruct-2507"   # planner, and the writer every evaluation here was run with
+# The live product's writer since 2026-10-22: 20 s against 68 s, level with qwen3-235b on blind pairwise
+# preference and fewer faithfulness errors (2.5 against 12.5 over 12 pairs; glm-5-3 judge, both orders --
+# product/experiments/writer_judge.json). qwen3-30b, faster still, lost 12 of 12.
+LIVE_WRITER = "gemma4-31b-it"
 TOP = 12
 
 
@@ -147,9 +151,28 @@ def display_cited(pairs: list[tuple[str, str, dict]], show, workers: int = 16) -
     return {(d, h): g for (d, h, _), g in zip(todo, got)}
 
 
+def writer_body(head: str, props_out: list[dict], auth: list[dict], provisions: list[str] | None = None) -> str:
+    """What the writer sees: each proposition with its surviving authorities (A-ids, verified holding,
+    the Court's words), or marked UNSUPPORTED."""
+    blocks = []
+    for pi, pr in enumerate(props_out):
+        a = [x for x in auth if x["prop"] == pi]
+        if a:
+            blocks.append(f"PROPOSITION ({pr['side']}): {pr['proposition']}\n" + "\n".join(
+                f"  {x['id']}. {x['title']}\n     Verified holding: {x['holding']}\n     Court's words: " + " / ".join(f'\"{q}\"' for q in x.get("quotes") or [x['quote']])
+                for x in a))
+        else:
+            blocks.append(f"UNSUPPORTED PROPOSITION ({pr['side']}): {pr['proposition']}")
+    body = head + "\n\n## VERIFIED AUTHORITIES\n\n" + "\n\n".join(blocks)
+    if provisions is not None:
+        body += "\n\n## PROVISIONS\n\n" + ", ".join(provisions)
+    return body
+
+
 def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
                       log=lambda m: None, plan_prompt: str = "prop_plan.v1", workers: int = 16,
-                      atomize: bool = False, show=None, defer_display: bool = False) -> dict:
+                      atomize: bool = False, show=None, defer_display: bool = False, concurrent: bool = True,
+                      writer: str = WRITER) -> dict:
     """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
 
     items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
@@ -160,7 +183,11 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     2026-10-21). Otherwise verify certifies only, the brief is written from the certifying quotes, and
     show(doc, holding, cert) runs afterwards for the authorities the brief actually CITES -- every
     holding's display chain (quote check, re-pick, check) used to sit between verification and writing.
-    defer_display: with show, return before the display; the caller runs it (pipeline.show_evidence)."""
+    concurrent (with show): start the display for EVERY certified holding when the writer starts, instead
+    of for the cited ones after it returns -- the writer gets only the certifying quote either way, so
+    the two are independent; costs the display of uncited survivors, saves waiting for the writer.
+    defer_display: with show, return before the display finishes; the caller collects it
+    (`display_futures` when concurrent, else runs it itself -- pipeline.show_evidence)."""
     clock = {}
     t0 = time.time()
     plist = "\n\n".join(f"P{i}. {t}\n   Decided: {'; '.join(cd['issues_decided'])}\n"
@@ -212,23 +239,19 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
                          "missing": ch.get("missing", ""), "certified": ch["certified"], "prop": pi})
             ids.append(aid)
         props_out.append({"proposition": pr.proposition, "side": pr.side, "authorities": ids})
-    blocks = []
-    for pi, pr in enumerate(props_out):
-        a = [x for x in auth if x["prop"] == pi]
-        if a:
-            blocks.append(f"PROPOSITION ({pr['side']}): {pr['proposition']}\n" + "\n".join(
-                f"  {x['id']}. {x['title']}\n     Verified holding: {x['holding']}\n     Court's words: " + " / ".join(f'\"{q}\"' for q in x.get("quotes") or [x['quote']])
-                for x in a))
-        else:
-            blocks.append(f"UNSUPPORTED PROPOSITION ({pr['side']}): {pr['proposition']}")
-    body = head + "\n\n## VERIFIED AUTHORITIES\n\n" + "\n\n".join(blocks)
-    if provisions is not None:
-        body += "\n\n## PROVISIONS\n\n" + ", ".join(provisions)
+    body = writer_body(head, props_out, auth, provisions)
     pid = "brief.v3" if provisions is None else "brief.v4"
     t0 = time.time()
+    futs = {}
+    if show is not None and concurrent:
+        todo = {(a["doc"], a["holding"]): (a["doc"], a["holding"], {"certified": a["certified"], "quote": a["quote"]})
+                for a in auth}
+        dpool = ThreadPoolExecutor(max_workers=max(1, min(workers, len(todo) or 1)))
+        futs = {k: dpool.submit(show, *v) for k, v in todo.items()}
+        dpool.shutdown(wait=False)
     w = client.complete([{"role": "system", "content": client.load_prompt(pid)},
                          {"role": "user", "content": body}],
-                        model=WRITER, json_schema=BriefV3, prompt_id=pid, max_tokens=3000)
+                        model=writer, json_schema=BriefV3, prompt_id=pid, max_tokens=3000)
     clock["write"] = time.time() - t0
     if not w.ok or w.parsed is None:
         return {"status": "write_failed", "propositions": props_out, "checks": checks, "authorities": auth}
@@ -237,10 +260,13 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     byid = {x["id"]: x for x in auth}
     pending = show is not None
     if show is not None and not defer_display:
-        t0 = time.time()
-        cited = [byid[p["id"]] for iss in b["issues"] for p in iss["precedents"] if p["id"] in byid]
-        got = display_cited([(a["doc"], a["holding"], {"certified": a["certified"], "quote": a["quote"]}) for a in cited],
-                            show, workers)
+        t1 = time.time()
+        if concurrent:
+            got = {k: f.result() for k, f in futs.items()}
+        else:
+            cited = [byid[p["id"]] for iss in b["issues"] for p in iss["precedents"] if p["id"] in byid]
+            got = display_cited([(a["doc"], a["holding"], {"certified": a["certified"], "quote": a["quote"]})
+                                 for a in cited], show, workers)
         for a in auth:
             g = got.get((a["doc"], a["holding"]))
             if g:
@@ -251,9 +277,10 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
             if g:
                 ch.update(quotes=g["quotes"], missing=g.get("missing", ""), quote_coverage=g.get("quote_coverage"),
                           first_coverage=g.get("first_coverage", g.get("quote_coverage")))
-        clock["display"] = time.time() - t0
+        clock["display"] = time.time() - (t0 if concurrent else t1)     # concurrent: from the writer's start
+        clock["display_wait"] = time.time() - t1                          # time added after the brief was ready
         pending = False
-        log(f"display done for {len(got)} cited holdings of {len(auth)} authorities")
+        log(f"display done for {len(got)} holdings of {len(auth)} authorities")
     for iss in b["issues"]:
         iss["precedents"] = [{"id": p["id"], "certified": p["id"] in byid,
                               **({k: byid[p["id"]].get(k, "") for k in ("pid", "doc", "title", "holding", "quote", "quotes", "missing")}
@@ -261,7 +288,8 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
                               **({"verdict": byid[p["id"]]["certified"]} if p["id"] in byid else {})}
                              for p in iss["precedents"]]
     return {"status": "ok", "propositions": props_out, "checks": checks, "authorities": auth, "brief": b,
-            "display_pending": pending and defer_display, "clock_s": {k: round(v, 1) for k, v in clock.items()}}
+            "display_pending": pending and defer_display, "clock_s": {k: round(v, 1) for k, v in clock.items()},
+            **({"display_futures": futs} if pending and defer_display and futs else {})}
 
 
 def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan.v1", workers=6, atomize=False,
@@ -283,7 +311,7 @@ def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan
         return display_evidence(cert, holding, reg[doc]["title"], *evidence(texts[doc], holding, later_for(later, doc, c, yq)))
     out = plan_verify_write(head, [(x, reg[x]["title"], cards[x]) for x in top], verify,
                             log=lambda msg: print(f"  {c}: {msg}", flush=True), plan_prompt=plan_prompt, workers=workers,
-                            atomize=atomize, show=None if display == "inline" else show)
+                            atomize=atomize, show=None if display == "inline" else show, concurrent=display == "concurrent")
     out = {"case_id": c, "top": top, **out}
     if out["status"] == "ok":
         nn = norm(nar[c])

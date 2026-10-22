@@ -33,22 +33,43 @@ def test_display_runs_for_cited_authorities_only(monkeypatch):
     def show(doc, holding, cert):
         seen.append((doc, holding))
         return {**cert, "quotes": ["x", "y"], "missing": "the outcome", "quote_coverage": "PARTLY"}
-    r = gb.plan_verify_write("head", ITEMS, _verify, show=show)
+    r = gb.plan_verify_write("head", ITEMS, _verify, show=show, concurrent=False)
     assert seen == [("d1", "h1")]
     a1, a2 = r["authorities"]
     assert a1["quotes"] == ["x", "y"] and a1["missing"] == "the outcome" and a1["certified"] == "SUPPORTED"
     assert a2["quotes"] == ["q-h3"] and a2.get("quote_coverage") is None
     p = r["brief"]["issues"][0]["precedents"][0]
     assert p["quotes"] == ["x", "y"] and p["missing"] == "the outcome" and p["verdict"] == "SUPPORTED"
-    assert not r["display_pending"] and set(r["clock_s"]) == {"plan", "verify", "write", "display"}
+    assert not r["display_pending"] and set(r["clock_s"]) == {"plan", "verify", "write", "display", "display_wait"}
 
 
 def test_deferred_display_is_left_to_the_caller(monkeypatch):
     _stub_client(monkeypatch, cite=["A1", "A2"])
     r = gb.plan_verify_write("head", ITEMS, _verify, show=lambda *a: (_ for _ in ()).throw(AssertionError),
-                             defer_display=True)
+                             defer_display=True, concurrent=False)
     assert r["display_pending"] is True
     assert "display" not in r["clock_s"]
+
+
+def test_concurrent_display_covers_every_survivor_and_never_changes_a_verdict(monkeypatch):
+    _stub_client(monkeypatch, cite=["A1"])
+    seen = []
+
+    def show(doc, holding, cert):
+        seen.append(holding)
+        return {**cert, "certified": "NOT_SUPPORTED", "quotes": [doc], "missing": "", "quote_coverage": "YES"}
+    r = gb.plan_verify_write("head", ITEMS, _verify, show=show)            # concurrent is the default
+    assert sorted(seen) == ["h1", "h3"]                                     # uncited survivor A2 too; refused h2 never
+    assert [a["certified"] for a in r["authorities"]] == ["SUPPORTED", "SUPPORTED"]
+    assert [a["quotes"] for a in r["authorities"]] == [["d1"], ["d3"]]
+
+
+def test_concurrent_deferred_hands_back_the_running_display(monkeypatch):
+    _stub_client(monkeypatch, cite=["A1", "A2"])
+    r = gb.plan_verify_write("head", ITEMS, _verify, defer_display=True,
+                             show=lambda d, h, c: {**c, "quotes": [h], "missing": ""})
+    assert r["display_pending"] is True
+    assert {k: f.result()["quotes"] for k, f in r["display_futures"].items()} == {("d1", "h1"): ["h1"], ("d3", "h3"): ["h3"]}
 
 
 def test_display_cited_deduplicates():

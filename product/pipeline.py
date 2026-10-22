@@ -16,12 +16,15 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
   7. brief               verify first, then write (guided_brief.plan_verify_write): prop_plan.v1 decides
                          the propositions (both sides) and candidate holdings from P1..P12; each holding
                          is checked against the judgment by verifier_v2 (glm-5-3, court's own words, 8
-                         passages, gpt-oss-120b rescue); brief.v4 is written only from the survivors.
+                         passages, gpt-oss-120b rescue); brief.v4 is written only from the survivors,
+                         by gemma4-31b-it since 2026-10-22 (planner still qwen3-235b).
                          (Until 2026-10-21: brief.v2 over P1..P8, then verify_pair v1 after writing.)
   7b. quote display      B9: for each authority the brief CITES, does the quote shown carry the whole
                          holding? Re-pick up to three spans, name what stays unshown. Runs after the brief
                          is written (it used to sit between verifying and writing); the app shows the
                          brief first and fills this in (`analyse(defer_display=True)`, then show_evidence).
+                         Since 2026-10-22 it starts with the writer, for every certified holding, and
+                         show_evidence collects what is still running.
   8. certification       every precedent id, quoted fact and provision checked mechanically
 
 `as_of_year` restricts every authority to cases decided before that year (evaluation); `exclude`
@@ -43,7 +46,7 @@ from src.authorities.precedent_retrieve import rrf
 from src.authorities.retrieval import BM25Index, scrub_citations
 from src.llm import client
 from product.brief import norm
-from product.guided_brief import display_cited, plan_verify_write
+from product.guided_brief import LIVE_WRITER, display_cited, plan_verify_write
 from product.verifier_v2 import ACCEPT, display_evidence, evidence, verify_pair_v2
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
@@ -58,6 +61,7 @@ TOP_RERANK, TOP_BRIEF, TOP_STAT, K_NN = 50, 12, 10, 25
 class LexGraph:
     def __init__(self, verbose: bool = True):
         t0 = time.time()
+        self._jobs = {}                 # display futures still running, by out["display_job"]
         IDX.mkdir(parents=True, exist_ok=True)
         reg = {r["doc_id"]: r for r in map(json.loads, open(paths.CASE_REGISTRY))}
         masked = {r["doc_id"]: r["masked_text"] for r in map(json.loads, open(paths.INTERIM / "masked_text.jsonl"))}
@@ -215,13 +219,13 @@ class LexGraph:
                       if l not in ("CONST:Art136", "CONST:Art142")]
 
         t0 = time.time()
-        brief, cert = self._brief(narrative, m, prec, provisions)
+        brief, cert, job = self._brief(narrative, m, prec, provisions)
         elements = fe.result()
         bg.shutdown(wait=False)
         t["brief(+elements tail)"] = time.time() - t0
         out = {"memo": m, "precedents": prec, "provisions": provisions, "elements": elements,
                "brief": brief, "certification": cert, "timings_s": {k: round(v, 1) for k, v in t.items()},
-               "as_of_year": as_of_year, "display_pending": bool(brief),
+               "as_of_year": as_of_year, "display_pending": bool(brief), "display_job": job,
                "more_precedents": [{"doc_id": d, "title": self.titles[d], "year": self.years[d],
                                     "relevance": sc.get(d)} for d in ranked[TOP_BRIEF:20]]}
         if not defer_display:
@@ -234,20 +238,15 @@ class LexGraph:
         if not out.get("display_pending"):
             return out
         t0 = time.time()
-        as_of = out.get("as_of_year")
         doc_of = {p["id"]: p["doc_id"] for p in out["precedents"]}
         title = {p["doc_id"]: p["title"] for p in out["precedents"]}
         rows = [x for iss in out["brief"]["issues"] for x in iss.get("precedents_checked", [])
                 if x["certified"] in ACCEPT and x.get("proposition") and x["ref"] in doc_of]
-
-        def show(doc, holding, cert):
-            text = self.text(doc)
-            if not text:
-                return {**cert, "quotes": [cert["quote"]], "missing": ""}
-            extra = [t for y, t in self.later.get(doc, []) if as_of is None or (y and y < as_of)]
-            return display_evidence(cert, holding, title[doc], *evidence(text, holding, extra))
-        got = display_cited([(doc_of[x["ref"]], x["proposition"], {"certified": x["certified"], "quote": x["quote"]})
-                             for x in rows], show)
+        futs = self._jobs.pop(out.get("display_job"), {})       # started with the writer, still running
+        got = {k: f.result() for k, f in futs.items()}
+        show = self._shower(title, out.get("as_of_year"))       # anything not started (e.g. a saved matter)
+        got |= display_cited([(doc_of[x["ref"]], x["proposition"], {"certified": x["certified"], "quote": x["quote"]})
+                              for x in rows if (doc_of[x["ref"]], x["proposition"]) not in got], show)
         for x in rows:
             g = got[(doc_of[x["ref"]], x["proposition"])]
             x.update(quotes=g["quotes"], missing=g.get("missing", ""), quote_coverage=g.get("quote_coverage"))
@@ -255,7 +254,16 @@ class LexGraph:
         out["display_pending"] = False
         return out
 
-    def _brief(self, narrative: str, m: dict, prec: list, provisions: list) -> tuple[dict | None, dict]:
+    def _shower(self, title: dict, as_of: int | None):
+        def show(doc, holding, cert):
+            text = self.text(doc)
+            if not text:
+                return {**cert, "quotes": [cert["quote"]], "missing": ""}
+            extra = [t for y, t in self.later.get(doc, []) if as_of is None or (y and y < as_of)]
+            return display_evidence(cert, holding, title[doc], *evidence(text, holding, extra))
+        return show
+
+    def _brief(self, narrative: str, m: dict, prec: list, provisions: list) -> tuple[dict | None, dict, str | None]:
         """Verify first, then write (guided_brief.plan_verify_write): plan the propositions, check each
         candidate holding against the judgment with verifier_v2, write brief.v4 from the survivors only.
         Rows keep the shape the app and the Word export read: `ref` is the precedent's P-id, `certified`
@@ -274,9 +282,15 @@ class LexGraph:
             return verify_pair_v2(holding, bydoc[doc]["title"], text, extra, display=False)   # display: show_evidence
         items = [(p["doc_id"], p["title"], p["card"]) for p in prec if p["card"]]
         ref_of = {p["doc_id"]: p["id"] for p in prec}   # planner numbers carded items only; map back by doc
-        r = plan_verify_write(head, items, verify, provisions)
+        r = plan_verify_write(head, items, verify, provisions, show=self._shower(
+            {p["doc_id"]: p["title"] for p in prec}, as_of), defer_display=True, writer=LIVE_WRITER)
         if r["status"] != "ok":
-            return None, {"error": f"brief {r['status']}"}
+            return None, {"error": f"brief {r['status']}"}, None
+        job = None
+        if r.get("display_futures"):
+            job = f"{time.time():.6f}"
+            self._jobs = {k: v for k, v in list(self._jobs.items())[-20:]}   # drop jobs nobody collected
+            self._jobs[job] = r["display_futures"]
         b = r["brief"]
         nn = norm(narrative)
         cert = Counter()
@@ -309,7 +323,7 @@ class LexGraph:
         b["refused_holdings"] = [{"ref": ref_of.get(ch.get("doc"), ch.get("id")), "holding": ch["holding"],
                                   "why": ch.get("certified")}
                                  for ch in r["checks"] if ch.get("certified") not in ACCEPT]
-        return b, dict(cert)
+        return b, dict(cert), job
 
     def text(self, doc: str) -> str | None:
         off = self.text_off.get(doc)
