@@ -70,6 +70,8 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | brief v2 re-checked with verifier v2 | citations verified | 95.6% (v1 said 82.9%) |
 | brief, verify first then write (live since 10-21) | certified authorities per brief | 6.08 (v2: 4.33); 6.6% propositions left as gaps |
 | ... same, audit of 20 certifications | unsupported / overclaimed | 2 / 3 -- verifier precision on planner holdings is open (B9) |
+| B9 resolved as certification (10-21) | blind gold, 58 planner holdings | v2 certified 48, judgment supports all 48; the audit's failures were quotes that do not show the holding |
+| B9 display | quotes shown fully cover the holding | 8/48 first quote, 26/48 after re-pick (up to 3); rest get a "read the judgment for" note; never downgrade (it hit 22/48 correct ones) |
 | cross-encoder trained on SC citations (Sol, 3 seeds) | R@10 on narratives | 0.122 vs LLM 0.215; +0.04 over BM25 in distribution -- does not transfer |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login

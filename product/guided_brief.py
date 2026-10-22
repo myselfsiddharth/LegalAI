@@ -142,7 +142,8 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         if "doc" not in ch:
             return ch
         v = verify(ch["doc"], ch["holding"])
-        return {**ch, "certified": v["certified"], "quote": v.get("quote", "")}
+        return {**ch, "certified": v["certified"], "quote": v.get("quote", ""),
+                "quotes": v.get("quotes", [v.get("quote", "")]), "missing": v.get("missing", "")}
     with ThreadPoolExecutor(max_workers=6) as pool:
         checks = list(pool.map(ver, checks))
 
@@ -155,7 +156,8 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         for ch in ok:
             aid = f"A{len(auth) + 1}"
             auth.append({"id": aid, "pid": ch["id"], "doc": ch["doc"], "title": title[ch["doc"]], "holding": ch["holding"],
-                         "quote": ch["quote"], "certified": ch["certified"], "prop": pi})
+                         "quote": ch["quote"], "quotes": ch.get("quotes", [ch["quote"]]),
+                         "missing": ch.get("missing", ""), "certified": ch["certified"], "prop": pi})
             ids.append(aid)
         props_out.append({"proposition": pr.proposition, "side": pr.side, "authorities": ids})
     blocks = []
@@ -163,7 +165,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         a = [x for x in auth if x["prop"] == pi]
         if a:
             blocks.append(f"PROPOSITION ({pr['side']}): {pr['proposition']}\n" + "\n".join(
-                f"  {x['id']}. {x['title']}\n     Verified holding: {x['holding']}\n     Court's words: \"{x['quote']}\""
+                f"  {x['id']}. {x['title']}\n     Verified holding: {x['holding']}\n     Court's words: " + " / ".join(f'\"{q}\"' for q in x.get("quotes") or [x['quote']])
                 for x in a))
         else:
             blocks.append(f"UNSUPPORTED PROPOSITION ({pr['side']}): {pr['proposition']}")
@@ -181,7 +183,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     byid = {x["id"]: x for x in auth}
     for iss in b["issues"]:
         iss["precedents"] = [{"id": p["id"], "certified": p["id"] in byid,
-                              **({k: byid[p["id"]][k] for k in ("pid", "doc", "title", "holding", "quote")}
+                              **({k: byid[p["id"]].get(k, "") for k in ("pid", "doc", "title", "holding", "quote", "quotes", "missing")}
                                  if p["id"] in byid else {}),
                               **({"verdict": byid[p["id"]]["certified"]} if p["id"] in byid else {})}
                              for p in iss["precedents"]]

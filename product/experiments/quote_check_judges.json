@@ -1,0 +1,49 @@
+{
+ "gpt-oss-120b": {
+  "problems_flagged": "5/5",
+  "false_alarms": "12/15",
+  "verdicts": {
+   "PARTLY": 9,
+   "NO": 6,
+   "YES": 3,
+   "no_answer": 2
+  }
+ },
+ "glm-5-3": {
+  "problems_flagged": "3/5",
+  "false_alarms": "8/15",
+  "verdicts": {
+   "PARTLY": 8,
+   "YES": 9,
+   "NO": 3
+  }
+ },
+ "qwen3-235b-a22b-instruct-2507": {
+  "problems_flagged": "5/5",
+  "false_alarms": "11/15",
+  "verdicts": {
+   "PARTLY": 15,
+   "NO": 1,
+   "YES": 4
+  }
+ },
+ "deepseek-v4-1-flash": {
+  "problems_flagged": "4/5",
+  "false_alarms": "12/15",
+  "verdicts": {
+   "PARTLY": 9,
+   "NO": 5,
+   "YES": 4,
+   "no_answer": 2
+  }
+ },
+ "minimax-m3": {
+  "problems_flagged": "4/5",
+  "false_alarms": "10/15",
+  "verdicts": {
+   "PARTLY": 12,
+   "NO": 2,
+   "YES": 6
+  }
+ }
+}

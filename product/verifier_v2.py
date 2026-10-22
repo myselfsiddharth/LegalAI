@@ -46,6 +46,22 @@ EXP = P / "experiments" / "verifier_v2.json"
 PRIMARY = "glm-5-3"
 SECOND = "gpt-oss-120b"
 ACCEPT = ("SUPPORTED", "PARTIAL")
+# v1 judged one quote against the whole compound holding and flagged 11 of 15 correct citations
+QUOTE_CHECK, QUOTE_PICK = "quote_check.v2", "quote_pick.v2"
+
+
+class QuoteCheck(BaseModel):
+    verdict: str
+    missing: str = ""
+
+
+class Span(BaseModel):
+    passage: int = 0
+    quote: str = ""
+
+
+class QuotePick(BaseModel):
+    quotes: list[Span] = []
 
 
 class VerdictV2(BaseModel):
@@ -106,18 +122,70 @@ def ask(proposition: str, title: str, ev: list[str], n_judgment: int, model: str
     return {**out, "certified": verdict}
 
 
+def quote_ok(holding: str, quotes: list[str], model: str = SECOND) -> dict:
+    """Does what the lawyer will SEE -- the holding and its quote(s), nothing else -- show the holding?
+    Judged by a model that has not read the judgment, so it cannot fill gaps from context."""
+    body = f"HOLDING: {holding}\n\nQUOTE:\n" + "\n".join(f"\u201c{q}\u201d" for q in quotes)
+    r = client.complete([{"role": "system", "content": client.load_prompt(QUOTE_CHECK)},
+                         {"role": "user", "content": body}], model=model, json_schema=QuoteCheck,
+                        prompt_id=QUOTE_CHECK, max_tokens=600)
+    if not r.ok or r.parsed is None:
+        return {"verdict": "no_answer", "missing": ""}
+    return {"verdict": r.parsed.verdict.strip().upper(), "missing": r.parsed.missing}
+
+
+def pick_quotes(holding: str, title: str, ev: list[str], n_judgment: int, model: str = PRIMARY) -> list[str]:
+    """Up to three spans of the Court's own words that show the holding, each checked mechanically
+    against the passage it is said to come from."""
+    body = (f"HOLDING: {holding}\n\nJUDGMENT: {title}\n\n"
+            + "\n\n".join(f"[{i}] JUDGMENT: {e}" for i, e in enumerate(ev[:n_judgment], 1)))
+    r = client.complete([{"role": "system", "content": client.load_prompt(QUOTE_PICK)},
+                         {"role": "user", "content": body}], model=model, json_schema=QuotePick,
+                        prompt_id=QUOTE_PICK, max_tokens=900)
+    if not r.ok or r.parsed is None:
+        return []
+    return [s.quote for s in r.parsed.quotes[:3] if 1 <= s.passage <= n_judgment and quote_in(s.quote, ev[s.passage - 1])]
+
+
+def display_evidence(cert: dict, holding: str, title: str, ev: list[str], n_judgment: int) -> dict:
+    """B9. What the lawyer SEES is the holding and the Court's quoted words; those words should show the
+    holding. Keep the certifying quote if a model that has not read the judgment says it shows every
+    material part; otherwise pick up to three spans that do. If parts remain unshown, say which --
+    `missing` -- rather than downgrade: on the blind gold set the judgment supported all 48 certified
+    holdings (product/data/verifier_gold_planner.jsonl), so a downgrade would mislabel correct
+    authority, while five judge models disagreed with each other and with the AI audit about what a
+    single quote must show (experiments/quote_check_judges.json)."""
+    first = quote_ok(holding, [cert["quote"]])
+    if first["verdict"] == "YES":
+        return {**cert, "quotes": [cert["quote"]], "quote_coverage": "YES", "missing": ""}
+    picked = pick_quotes(holding, title, ev, n_judgment)
+    if picked:
+        again = quote_ok(holding, picked)
+        return {**cert, "quotes": picked, "quote_coverage": again["verdict"], "missing": again["missing"],
+                "first_coverage": first["verdict"]}
+    return {**cert, "quotes": [cert["quote"]], "quote_coverage": first["verdict"], "missing": first["missing"]}
+
+
 # A primary failure the second model may repair: the primary's answer could not be CHECKED, which is
 # different from the primary judging the proposition unsupported.
 MECHANICAL = ("quote_failed", "unparsed", "no_answer", "not_judgment_passage", "not_court_voice")
 
 
 def verify_pair_v2(proposition: str, title: str, text: str, later: list[str] | None = None,
-                   second: bool = True) -> dict:
+                   second: bool = True, display: bool = True) -> dict:
+    """Certify, then (display=True) make sure the quote shown to the lawyer shows the holding."""
+    ev, nj = evidence(text, proposition, later)
+    out = _certify(proposition, title, ev, nj, second)
+    if display and out["certified"] in ACCEPT:
+        out = display_evidence(out, proposition, title, ev, nj)
+    return out
+
+
+def _certify(proposition: str, title: str, ev: list[str], nj: int, second: bool) -> dict:
     """The primary decides. The second model is consulted only when the primary's answer failed a
     mechanical check (no checkable quote, wrong passage, wrong voice, no answer) -- it can rescue a
     verdict, never overrule a NOT_SUPPORTED. Chosen on the gold set (experiments/verifier_v2.json):
     requiring both models to agree cut recall 0.87 -> 0.67 and removed no false certification."""
-    ev, nj = evidence(text, proposition, later)
     a = ask(proposition, title, ev, nj, PRIMARY)
     if not second or a["certified"] not in MECHANICAL:
         return {**a, "primary": a}

@@ -58,8 +58,13 @@ def to_docx(out: dict, story: str, matter: str = "") -> bytes:
                         verdict = {"SUPPORTED": "holding verified against the judgment",
                                    "PARTIAL": "partly supported by the judgment",
                                    "NOT_SUPPORTED": "NOT supported by the judgment -- do not rely"}.get(v, "holding not confirmed")
-                        doc.add_paragraph(f"Cited for: {x['proposition']} [{verdict}]"
-                                          + (f" -- \u201c{x['quote'][:300]}\u201d" if v in ("SUPPORTED", "PARTIAL") and x.get("quote") else ""))
+                        doc.add_paragraph(f"Cited for: {x['proposition']} [{verdict}]")
+                        if v in ("SUPPORTED", "PARTIAL"):
+                            for q in (x.get("quotes") or [x.get("quote", "")]):
+                                if q:
+                                    doc.add_paragraph(f"\u201c{q[:300]}\u201d")
+                            if x.get("missing"):
+                                doc.add_paragraph(f"Not visible in the quoted words -- read the judgment for: {x['missing']}")
                 else:
                     doc.add_paragraph(f"{x['ref']} -- REFUSED: not among the retrieved precedents", style="List Bullet")
         if iss.get("provisions_checked"):

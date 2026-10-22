@@ -246,7 +246,8 @@ class LexGraph:
             iss["precedents_checked"] = []
             for x in iss["precedents"]:
                 if x["certified"]:
-                    row = {"ref": ref_of[x["doc"]], "certified": x["verdict"], "proposition": x["holding"], "quote": x["quote"]}
+                    row = {"ref": ref_of[x["doc"]], "certified": x["verdict"], "proposition": x["holding"], "quote": x["quote"],
+                           "quotes": x.get("quotes") or [x["quote"]], "missing": x.get("missing", "")}
                 else:
                     row = {"ref": x["id"], "certified": False, "proposition": ""}
                 iss["precedents_checked"].append(row)

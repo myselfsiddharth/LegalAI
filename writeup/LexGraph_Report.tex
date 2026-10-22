@@ -1756,6 +1756,71 @@ move ($-1.2$ points), as with every intervention in §\ref{sec:product-neg}. The
 Word export show each proposition with its verified authority or a warning, and list refused holdings
 separately.
 
+\subsection{B9: what the verifier decides, and what the lawyer sees}\label{sec:b9}
+
+The audit in §\ref{sec:guided} read each certified holding against the \emph{one quote} that certified
+it and found 2 of 20 not shown. That conflates two questions: does the \emph{judgment} support the
+holding (what the verifier decides), and does the \emph{quote} show it (what the lawyer sees). They were
+measured separately.
+
+\begin{sloppypar}
+\paragraph{Judgment support: a second gold set} 58 planner-written holdings from
+\code{guided\_briefs.jsonl} --- 48 certified by v2, 10 refused, at most one per case, excluding the 20
+already audited --- were labelled S / P / N from the same eight passages the verifier reads, blind to
+its verdict (AI annotator, claude-opus-5-5; \code{product/data/verifier\_gold\_planner.jsonl}). Labels:
+50 S, 2 P, 6 N.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& \textbf{gold S} & \textbf{gold P} & \textbf{gold N} \\
+\midrule
+v2 certified (48) & \textbf{48} & 0 & \textbf{0} \\
+v2 refused (10) & 2 & 2 & 6 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Verifier v2 on planner holdings: precision 48/48 (one-sided 95\% lower bound
+$\approx$0.94), recall 48/50. The two misses are a quote-match failure and an unparsed answer.}
+\end{center}
+
+The refused N holdings are exactly the failures one would want caught: a holding taken from the High
+Court's reasoning the Supreme Court did not adopt (\emph{State of Mysore v.\ Cawasji}; \emph{Gauri
+Shanker}), a holding from a judgment the Court later \emph{recalled on review} (\emph{Siddamsetty Infra}),
+an Article 14 holding attributed to a case decided on delay and laches (\emph{Ramjas Foundation}), and
+two whose passages do not reach the point. Both audit ``failures'' were re-read with full evidence and
+the judgment supports them --- \emph{Padmakumari} rejects the plaintiff's contention and finds he missed
+the stipulated time; \emph{Mohini Suraj Bhan} restores the Rent Controller's finding of bona fide need.
+\textbf{So the one-in-ten figure was a display problem, not a certification problem.}
+
+\begin{sloppypar}
+\paragraph{Quote sufficiency} A holding is usually compound --- rule, condition, consequence --- and one
+sentence of a judgment rarely states all three. \code{display\_evidence} (\code{verifier\_v2.py}) asks a
+model that has \emph{not} read the judgment whether the quote alone shows every material part
+(\code{quote\_check}), and if not, has the primary pick up to three spans of the Court's words that do
+(\code{quote\_pick}), each matched mechanically to its passage.
+\end{sloppypar}
+
+\begin{itemize}
+\item \textbf{The judge is the hard part.} Five judge models were run on the 20 audited quotes
+(\code{experiments/quote\_check\_judges.json}): each flagged 3--5 of the 5 audit problems but also 8--12
+of the 15 quotes the audit called clean. Five families agreeing against the audit points to the audit
+being lenient (it asked whether the quote showed the \emph{core}), not to five pedantic judges.
+\code{quote\_check.v1} and \code{.v2} (which excludes section numbers and paraphrase from ``material'')
+behave alike; gpt-oss-120b still listed section numbers as missing.
+\item \textbf{Downgrading was tried and rejected.} The first design downgraded a certification to
+PARTIAL when no visible quote showed the holding: it downgraded \textbf{22 of the 48} holdings, every one
+labelled S. That would tell a lawyer correct authority is only partly supported --- itself misleading.
+\item \textbf{The rule shipped.} Certification stays with the judgment-level verifier; the display shows
+up to three quotes, and names what they do not show (``not visible in the quoted words --- read the
+judgment for: \ldots'') in the app and the Word export. On the 48: the first quote shows every material
+part in 8; after re-picking, 26 (clean run; a second run in which picker calls failed fell back to the
+single quote and gave 16 --- \code{experiments/quote\_sufficiency\_v*.json}).
+\item \textbf{Cost.} Up to three extra model calls per authority: a live brief took 250\,s against 65\,s
+on the same story (partly a slow endpoint that day).
+\end{itemize}
+
 \subsection{A reranker trained on the courts' own citations (ASU Sol)}\label{sec:sol}
 
 Every reranker so far is a prompted LLM. The Supreme Court's own citations are free supervision: (facts
@@ -2024,6 +2089,14 @@ transformers 5.x installed beside torch 2.4
 A diagnostic dump piped through \code{grep} without line buffering
  & An empty stack trace from a run that had in fact printed one
  & Writing the dump to a file \\
+\addlinespace
+An audit that read a holding against one quote, reported as certification precision
+ & ``One certification in ten is wrong'' --- the judgment supported all of them
+ & A gold set labelled from the full evidence \\
+\addlinespace
+Reading \code{cached=False} in the call log as ``the cache is off''
+ & A suspected determinism bug; cache hits are simply not logged
+ & Reading the client \\
 \bottomrule
 \end{longtable}
 }
@@ -2137,6 +2210,15 @@ signal.''
 ``Verify-first briefs are 100\% certified, so their citations are right.''
  & \textbf{Certified by construction, not right by construction.} Audit: 2 of 20 certifications
    unsupported, 3 overclaimed (§\ref{sec:guided}). \\
+\addlinespace
+``About one verify-first certification in ten is wrong.''
+ & \textbf{Withdrawn as a certification figure.} With full evidence the judgment supports both audited
+   ``failures'' and all 48 certifications on a blind gold set; what fails is the quote shown
+   (§\ref{sec:b9}). \\
+\addlinespace
+``If a quote does not show the holding, downgrade the certification.''
+ & \textbf{Rejected.} It downgraded 22 of 48 correctly certified holdings. The product names the
+   unshown part instead. \\
 \bottomrule
 \end{longtable}
 }
@@ -2199,6 +2281,12 @@ of planner holdings, and an audit finds about one in ten of its certifications u
 precision. Next: a gold set drawn from planner holdings, and a verifier rule requiring every material
 part of a holding to be covered by the Court's words. A lawyer's labels on
 \code{product/data/verifier\_gold.jsonl} would also turn its AI labels into a measurement (see B7).
+\emph{Update 2026-10-21 (§\ref{sec:b9}):} measured on a second blind gold set of 58 planner holdings,
+v2 certified 48 and the judgment supports all 48; the audit's failures were quotes that do not show the
+holding, not wrong certifications. Certification precision is therefore no longer the open problem;
+\emph{display} is: after re-picking, the quotes shown fully cover the holding for 26 of 48, and the rest
+carry an explicit note of what to read. Open: a judge whose standard matches a lawyer's, which only a
+lawyer can calibrate.
 
 \paragraph{Other open items}
 \begin{itemize}
@@ -2249,6 +2337,7 @@ python -m v2.gold\_elements\\
 \hspace*{1em}\textit{--- product, verification and Sol (2026-10-21) ---}\\
 python -m product.verifier\_v2 --gold \quad\textit{(or --rescore: no model calls)}\\
 caffeinate -dimsu python -u -m product.guided\_brief\\
+python -m product.exp\_quote\_sufficiency v2\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

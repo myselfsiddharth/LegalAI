@@ -1,0 +1,47 @@
+{
+ "audit_validation": {
+  "n": 20,
+  "audit_labels": {
+   "PARTLY": 3,
+   "YES": 15,
+   "NO": 2
+  },
+  "quote_check_verdicts": {
+   "PARTLY": 9,
+   "NO": 6,
+   "YES": 3,
+   "no_answer": 2
+  },
+  "pairs_audit_vs_check": {
+   "PARTLY->PARTLY": 1,
+   "PARTLY->NO": 1,
+   "YES->PARTLY": 8,
+   "NO->NO": 2,
+   "YES->YES": 3,
+   "YES->NO": 3,
+   "YES->no_answer": 1,
+   "PARTLY->no_answer": 1
+  },
+  "audit_problems_flagged": "5/5",
+  "audit_clean_flagged (false alarms)": "12/15"
+ },
+ "gold_certified": {
+  "n": 48,
+  "gold_labels": {
+   "S": 48
+  },
+  "first_quote_shows_all": 8,
+  "displayed_quotes_show_all": 16,
+  "displayed_coverage": {
+   "NO": 2,
+   "PARTLY": 26,
+   "YES": 16,
+   "no_answer": 4
+  },
+  "quotes_per_holding": {
+   "1": 35,
+   "3": 6,
+   "2": 7
+  }
+ }
+}

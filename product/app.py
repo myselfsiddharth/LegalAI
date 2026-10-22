@@ -142,8 +142,12 @@ if out:
                                 if x.get("proposition"):
                                     v = (x.get("certified") if isinstance(x.get("certified"), str) else "").upper()
                                     st.caption(f"Cited for: {x['proposition']}  ·  **{PROP.get(v, '❔ not checked')}**")
-                                    if x.get("quote") and v in ("SUPPORTED", "PARTIAL"):
-                                        st.caption(f"> “{x['quote'][:300]}”")
+                                    if v in ("SUPPORTED", "PARTIAL"):
+                                        for q in (x.get("quotes") or [x.get("quote", "")]):
+                                            if q:
+                                                st.caption(f"> “{q[:300]}”")
+                                        if x.get("missing"):
+                                            st.caption(f"ℹ️ Not visible in the quoted words — read the judgment for: {x['missing']}")
                             else:
                                 st.markdown(f"❌ `{x['ref']}` — refused: not among the retrieved precedents")
                     if iss.get("provisions_checked"):
