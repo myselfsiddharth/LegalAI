@@ -1,0 +1,103 @@
+{
+ "cases": 30,
+ "prop_plan.v1": {
+  "briefs": 30,
+  "holdings_proposed": 282,
+  "certified": 273,
+  "certified_share": 0.968,
+  "words_per_holding": 29.2,
+  "compound_marker_share": 0.638,
+  "distinct_authorities_per_brief": 7.2,
+  "propositions": 174,
+  "unsupported_propositions": 13,
+  "first_quote_shows_all": "60/273",
+  "displayed_quotes_show_all": "152/273",
+  "displayed_coverage": {
+   "PARTLY": 98,
+   "YES": 152,
+   "NO": 19,
+   "no_answer": 4
+  },
+  "court_cited_share": 0.1389,
+  "median_secs_per_brief": 469.85
+ },
+ "prop_plan.v2": {
+  "briefs": 30,
+  "holdings_proposed": 267,
+  "certified": 256,
+  "certified_share": 0.959,
+  "words_per_holding": 28.7,
+  "compound_marker_share": 0.644,
+  "distinct_authorities_per_brief": 7.13,
+  "propositions": 175,
+  "unsupported_propositions": 17,
+  "first_quote_shows_all": "53/256",
+  "displayed_quotes_show_all": "128/256",
+  "displayed_coverage": {
+   "PARTLY": 101,
+   "YES": 128,
+   "no_answer": 13,
+   "NO": 14
+  },
+  "court_cited_share": 0.1402,
+  "median_secs_per_brief": 352.3
+ },
+ "prop_plan.v2+holding_core": {
+  "briefs": 30,
+  "holdings_proposed": 267,
+  "certified": 256,
+  "certified_share": 0.959,
+  "words_per_holding": 22.5,
+  "compound_marker_share": 0.494,
+  "distinct_authorities_per_brief": 7.13,
+  "propositions": 175,
+  "unsupported_propositions": 20,
+  "first_quote_shows_all": "67/256",
+  "displayed_quotes_show_all": "138/256",
+  "displayed_coverage": {
+   "PARTLY": 82,
+   "YES": 138,
+   "no_answer": 15,
+   "NO": 21
+  },
+  "court_cited_share": 0.1402,
+  "median_secs_per_brief": 423.15,
+  "holdings_rewritten": 148
+ },
+ "paired_vs_v1 [point, 2.5%, 97.5%]": {
+  "prop_plan.v2": {
+   "first_quote_pp": [
+    -1.3,
+    -4.6,
+    2.3
+   ],
+   "displayed_pp": [
+    -5.7,
+    -12.6,
+    1.9
+   ],
+   "unsupported_props": [
+    4.0,
+    -1.0,
+    10.0
+   ]
+  },
+  "prop_plan.v2+holding_core": {
+   "first_quote_pp": [
+    4.2,
+    -0.4,
+    9.2
+   ],
+   "displayed_pp": [
+    -1.8,
+    -8.3,
+    4.4
+   ],
+   "unsupported_props": [
+    7.0,
+    0.0,
+    15.0
+   ]
+  }
+ }
+}

@@ -58,6 +58,28 @@ class Prop(BaseModel):
     candidates: list[Cand] = []
 
 
+class Core(BaseModel):
+    holding: str
+
+
+def too_compound(h: str, max_words: int = 25) -> bool:
+    return len(h.split()) > max_words or ";" in h
+
+
+def holding_core(holding: str, proposition: str) -> str:
+    """One narrow call per over-long holding: the planner ignored a 30-word limit stated in its own
+    prompt (prop_plan.v2: 28.7 words per holding vs 29.2 for v1), so the limit is enforced here, by a
+    task that does nothing else, and checked mechanically. A rewrite that is still compound, or adds
+    words, is discarded and the original kept."""
+    r = client.complete([{"role": "system", "content": client.load_prompt("holding_core.v1")},
+                         {"role": "user", "content": f"PROPOSITION: {proposition}\n\nHOLDING: {holding}"}],
+                        model=WRITER, json_schema=Core, prompt_id="holding_core.v1", max_tokens=300)
+    if not r.ok or r.parsed is None:
+        return holding
+    h = r.parsed.holding.strip()
+    return h if h and not too_compound(h) and len(h.split()) < len(holding.split()) else holding
+
+
 class Plan(BaseModel):
     propositions: list[Prop]
 
@@ -114,7 +136,8 @@ def later_for(later, doc, case_id, yq):
 
 
 def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
-                      log=lambda m: None) -> dict:
+                      log=lambda m: None, plan_prompt: str = "prop_plan.v1", workers: int = 16,
+                      atomize: bool = False) -> dict:
     """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
 
     items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
@@ -123,9 +146,9 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     whose prompts are therefore unchanged by the product's use of this function."""
     plist = "\n\n".join(f"P{i}. {t}\n   Decided: {'; '.join(cd['issues_decided'])}\n"
                         f"   Holdings: {'; '.join(cd['holdings'])}" for i, (_, t, cd) in enumerate(items, 1))
-    r = client.complete([{"role": "system", "content": client.load_prompt("prop_plan.v1")},
+    r = client.complete([{"role": "system", "content": client.load_prompt(plan_prompt)},
                          {"role": "user", "content": head + f"\n\n## PRECEDENTS\n\n{plist}"}],
-                        model=WRITER, json_schema=Plan, prompt_id="prop_plan.v1", max_tokens=2500)
+                        model=WRITER, json_schema=Plan, prompt_id=plan_prompt, max_tokens=3000)
     if not r.ok or r.parsed is None:
         return {"status": "plan_failed"}
     log(f"plan ok, {sum(len(p.candidates[:3]) for p in r.parsed.propositions)} holdings to verify")
@@ -141,10 +164,17 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     def ver(ch):
         if "doc" not in ch:
             return ch
+        if atomize and too_compound(ch["holding"]):
+            core = holding_core(ch["holding"], r.parsed.propositions[ch["prop"]].proposition)
+            if core != ch["holding"]:
+                ch = {**ch, "holding_planned": ch["holding"], "holding": core}
         v = verify(ch["doc"], ch["holding"])
         return {**ch, "certified": v["certified"], "quote": v.get("quote", ""),
-                "quotes": v.get("quotes", [v.get("quote", "")]), "missing": v.get("missing", "")}
-    with ThreadPoolExecutor(max_workers=6) as pool:
+                "quotes": v.get("quotes", [v.get("quote", "")]), "missing": v.get("missing", ""),
+                "quote_coverage": v.get("quote_coverage"), "first_coverage": v.get("first_coverage", v.get("quote_coverage"))}
+    # every holding's chain (certify, rescue, quote check, re-pick) runs at once: with 6 workers a brief of
+    # ~11 holdings took two to three rounds of a four-call chain
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(checks)))) as pool:
         checks = list(pool.map(ver, checks))
 
     # verified authorities, one per (proposition, doc); a doc may serve two propositions
@@ -190,7 +220,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     return {"status": "ok", "propositions": props_out, "checks": checks, "authorities": auth, "brief": b}
 
 
-def guided(c, reg, nar, memo, cards, d, sc, later, texts):
+def guided(c, reg, nar, memo, cards, d, sc, later, texts, plan_prompt="prop_plan.v1", workers=6, atomize=False):
     m = memo[c]
     lst = d["candidates"][c]["memo"]
     top = [x for x in sorted(lst, key=lambda x: (-sc.get(c, {}).get(x, 1), lst.index(x))) if x in cards][:TOP]
@@ -204,7 +234,7 @@ def guided(c, reg, nar, memo, cards, d, sc, later, texts):
             return {"certified": "no_text", "quote": ""}
         return verify_pair_v2(holding, reg[doc]["title"], t, later_for(later, doc, c, yq))
     out = plan_verify_write(head, [(x, reg[x]["title"], cards[x]) for x in top], verify,
-                            log=lambda msg: print(f"  {c}: {msg}", flush=True))
+                            log=lambda msg: print(f"  {c}: {msg}", flush=True), plan_prompt=plan_prompt, workers=workers, atomize=atomize)
     out = {"case_id": c, "top": top, **out}
     if out["status"] == "ok":
         nn = norm(nar[c])

@@ -1821,6 +1821,118 @@ single quote and gave 16 --- \code{experiments/quote\_sufficiency\_v*.json}).
 on the same story (partly a slow endpoint that day).
 \end{itemize}
 
+\subsection{One legal point per holding: tried, not shipped}\label{sec:atomic}
+
+If quotes rarely show a whole holding because the holding bundles rule, condition and consequence, the
+obvious fix is upstream: have the planner write one point per holding, so one sentence of the Court can
+show it. \code{product/exp\_atomic\_holdings.py} tested this on 30 further held-out narratives (seed-573
+shuffle), same candidates, same verifier v2 with display, same quote judge (\code{quote\_check.v2}) in
+every arm, so the judge's strictness cancels.
+
+\begin{itemize}
+\item \textbf{v1} --- the shipped planner, \code{prop\_plan.v1}.
+\item \textbf{v2} --- \code{prop\_plan.v2}: the same prompt with an explicit rule, one legal point per
+holding, at most 25 words, no ``and''-joined conditions.
+\item \textbf{v2 + core} --- v2, then every holding over 25 words or containing ``;''
+(\code{too\_compound}) rewritten by \code{holding\_core.v1} to its single central point, \emph{before}
+verification (148 of 267 holdings rewritten).
+\end{itemize}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& \textbf{v1 (shipped)} & \textbf{v2} & \textbf{v2 + core} \\
+\midrule
+Holdings proposed / certified & 282 / 273 & 267 / 256 & 267 / 256 \\
+Words per holding & 29.2 & 28.7 & 22.5 \\
+Compound holdings (``and'', ``including''\ldots) & 63.8\% & 64.4\% & 49.4\% \\
+Distinct authorities per brief & 7.20 & 7.13 & 7.13 \\
+First quote shows every material part & 60/273 (22.0\%) & 53/256 (20.7\%) & 67/256 (26.2\%) \\
+Displayed quotes ($\leq$3) show every part & 152/273 (55.7\%) & 128/256 (50.0\%) & 138/256 (53.9\%) \\
+Propositions without verified authority & 13 / 174 & 17 / 175 & 20 / 175 \\
+Share of authorities the court cited & 13.9\% & 14.0\% & 14.0\% \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/atomic\_holdings.json}; per-brief records in
+\code{product/data/atomic\_holdings\_runs.jsonl}. Coverage is judged by \code{quote\_check.v2}, a model that
+has not read the judgment (AI judge, not human).}
+\end{center}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{against v1} & \textbf{first quote (pp)} & \textbf{displayed (pp)} & \textbf{unsupported props} \\
+\midrule
+v2 & $-1.3$ [$-4.6$, $+2.3$] & $-5.7$ [$-12.6$, $+1.9$] & $+4$ [$-1$, $+10$] \\
+v2 + core & $+4.2$ [$-0.4$, $+9.2$] & $-1.8$ [$-8.3$, $+4.4$] & $+7$ [$0$, $+15$] \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Paired by case, 95\% bootstrap intervals resampling the 30 cases (5,000 draws, seed 0;
+\code{exp\_atomic\_holdings.py --ci}). An earlier ad hoc bootstrap with another seed gave
+[$-0.8$, $+8.8$] for v2 + core's first-quote gain.}
+\end{center}
+
+\begin{sloppypar}
+\begin{itemize}
+\item \textbf{The planner ignores the instruction.} v2's holdings are as long (28.7 words) and as
+compound (64.4\%) as v1's. Asking for single points in the planning prompt, alongside everything else
+that prompt asks, does not change what it writes --- another instance of rule 10: instruction
+discipline, not capability.
+\item \textbf{Enforcing it in code works on the text, not on the outcome.} The rewrite cuts holdings to
+22.5 words and compound markers to 49\%, and first-quote coverage rises 4.2 points --- an interval that
+touches zero. Displayed coverage, what the lawyer actually sees after re-picking, does not rise at all
+($-1.8$).
+\item \textbf{And it costs coverage.} Seven more propositions are left without verified authority
+(20 vs 13; interval [0, +15]): a narrower holding is easier to show but sometimes no longer the point the
+proposition needed, and the writer then has to state a gap.
+\item \textbf{Decision.} Not shipped. The planner stays on \code{prop\_plan.v1}; \code{prop\_plan.v2},
+\code{holding\_core.v1} and \code{atomize=True} in \code{plan\_verify\_write} stay in the repository for
+reproduction. The display rule of §\ref{sec:b9} --- show up to three quotes and name what they do not
+show --- remains the answer to quote sufficiency.
+\end{itemize}
+\end{sloppypar}
+
+\paragraph{Latency of the verify step} The display checks of §\ref{sec:b9} made a live brief slower
+(250\,s against 65\,s). Verification runs one chain per holding --- verify, check the quote, re-pick ---
+in a thread pool; the pool was raised from 6 to 16 workers and timed on 5 further held-out narratives,
+one brief at a time as a user would run it, with cache reads off (\code{VOYAGER\_NO\_CACHE=1}, a switch
+added to \code{src/llm/client.py} for this) so every call goes to the endpoint.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{median brief} & \textbf{6 workers} & \textbf{16 workers} & \textbf{median call} \\
+\midrule
+Run 1 (arms in sequence) & 508\,s & 255\,s & 28.3\,s $\rightarrow$ 21.1\,s \\
+Run 2 (back to back per case) & 256\,s & \textbf{220\,s} & 14.2\,s / 18.4\,s \\
+Run 2, ratio 16/6 per case & \multicolumn{2}{r}{0.94, 0.86, 0.79, 1.44, 0.54} & median 0.86 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/verify\_latency.json} (\code{exp\_atomic\_holdings.py
+--latency}, then \code{--interleave}); endpoint speed read from \code{Data/cache/llm\_calls.jsonl} in each
+arm's time window.}
+\end{center}
+
+\begin{sloppypar}
+Run 1 suggested that 16 workers halves the time. It does not: the endpoint got faster between the two
+arms. Run 2 controls for this by timing each case under both settings back to back, alternating which
+goes first. There, 16 workers is faster on 4 of 5 cases and \textbf{about 14\% faster at the median}
+(256\,s $\rightarrow$ 220\,s), even though the endpoint was slightly slower during the 16-worker
+windows. That is a real but small gain, and it is shipped (\code{workers=16} in
+\code{plan\_verify\_write}). It is not a fix. Each holding's chain runs its calls one after another, so
+a brief waits for its slowest chain however many workers there are. The structural fix is to write
+the brief from the certified holdings first and run the quote display afterwards, only for authorities
+the brief cites. Not yet built.
+\end{sloppypar}
+
+\paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
+22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
+set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
+briefs), the same judge (\code{quote\_check.v2}), the same picture.
+
 \subsection{A reranker trained on the courts' own citations (ASU Sol)}\label{sec:sol}
 
 Every reranker so far is a prompted LLM. The Supreme Court's own citations are free supervision: (facts
@@ -2219,6 +2331,16 @@ signal.''
 ``If a quote does not show the holding, downgrade the certification.''
  & \textbf{Rejected.} It downgraded 22 of 48 correctly certified holdings. The product names the
    unshown part instead. \\
+\addlinespace
+``Single-point holdings will make the quotes show them.''
+ & \textbf{Not shown.} Prompting for it changed nothing (28.7 vs 29.2 words); enforcing it in code gave
+   $+4.2$ points first-quote coverage [$-0.4$, $+9.2$], no gain in what is displayed, and 7 more
+   unsupported propositions. Not shipped (§\ref{sec:atomic}). \\
+\addlinespace
+``More verification workers halve the brief time (508\,s $\rightarrow$ 255\,s).''
+ & \textbf{Corrected.} The endpoint sped up between the arms; timed back to back per case the gain is
+   about 14\% (256\,s $\rightarrow$ 220\,s, 4 of 5 cases faster). Shipped, but not a fix
+   (§\ref{sec:atomic}). \\
 \bottomrule
 \end{longtable}
 }
@@ -2287,6 +2409,11 @@ holding, not wrong certifications. Certification precision is therefore no longe
 \emph{display} is: after re-picking, the quotes shown fully cover the holding for 26 of 48, and the rest
 carry an explicit note of what to read. Open: a judge whose standard matches a lawyer's, which only a
 lawyer can calibrate.
+\emph{Update 2026-10-21, later (§\ref{sec:atomic}):} making the planner write one legal point per
+holding was tried as an upstream fix for display and did not help --- the prompt alone changed nothing,
+and enforcing it in code lifted first-quote coverage by an insignificant 4.2 points while leaving 7 more
+propositions unsupported. Display remains handled by multiple quotes plus the ``read the judgment for''
+note.
 
 \paragraph{Other open items}
 \begin{itemize}
@@ -2338,6 +2465,8 @@ python -m v2.gold\_elements\\
 python -m product.verifier\_v2 --gold \quad\textit{(or --rescore: no model calls)}\\
 caffeinate -dimsu python -u -m product.guided\_brief\\
 python -m product.exp\_quote\_sufficiency v2\\
+caffeinate -dimsu python -u -m product.exp\_atomic\_holdings \quad\textit{(then --atomize; --ci: no calls)}\\
+VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\textit{(then --interleave)}\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

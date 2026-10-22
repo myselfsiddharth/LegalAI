@@ -52,6 +52,9 @@ TIMEOUT_S = float(os.environ.get("VOYAGER_TIMEOUT_S", "90"))
 # reasoning-model run hung 13h41m at 0% CPU with 48 open sockets on 2026-10-17. DEADLINE_S is a hard
 # wall-clock limit per attempt, enforced outside the HTTP stack, so no call can outlive it.
 DEADLINE_S = float(os.environ.get("VOYAGER_DEADLINE_S", str(TIMEOUT_S + 30)))
+# Latency benchmarks need real calls: a cached rerun answers in milliseconds. VOYAGER_NO_CACHE=1 skips
+# cache READS (results are still written), so a timed run is honest and later runs can reuse it.
+NO_CACHE_READ = os.environ.get("VOYAGER_NO_CACHE") == "1"
 _DEADLINE_POOL = None
 
 
@@ -251,7 +254,7 @@ def complete(messages: Sequence[dict],
         msgs = msgs + [{"role": "user", "content": _retry_note}]
 
     key = _key("chat", model, msgs, params)
-    if use_cache:
+    if use_cache and not NO_CACHE_READ:
         hit = _get_cache().get(key)
         if hit is not None:
             _counters["cache_hits"] += 1
