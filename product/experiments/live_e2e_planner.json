@@ -1,0 +1,33 @@
+{
+ "what": "live pipeline: deepseek planner (qwen3-235b fallback) + deepseek writer (gemma4 fallback) + deep-read rerank, caches bypassed",
+ "date": "2026-10-23",
+ "runs": [
+  {
+   "case_id": "1223097",
+   "brief_ready_s": 3483.8,
+   "total_s": 3483.9,
+   "timings": {
+    "memo": 36.3,
+    "retrieve+rerank": 77.3,
+    "deep read": 61.0,
+    "brief(+elements tail)": 3309.1,
+    "quote display": 0.0
+   },
+   "written_by": "gemma4-31b-it + brief.v6",
+   "planned_by": "deepseek-v4-1-flash + prop_plan.v1",
+   "issues": 4,
+   "memo_issues": 4,
+   "gaps": 4,
+   "cert": {
+    "precedent_ok": 10,
+    "precedent_refused": null,
+    "fact_ok": 4,
+    "fact_refused": null,
+    "provision_ok": 2,
+    "provision_unverified": null,
+    "holdings_proposed": 13,
+    "holdings_refused": 1
+   }
+  }
+ ]
+}

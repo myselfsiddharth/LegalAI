@@ -2352,6 +2352,82 @@ with no fallback used. The quote display finished during the writer's call, so t
 complete. A story now takes 12--15 minutes, by the user's choice of quality over speed.
 \end{sloppypar}
 
+\subsection{The planner, chosen on quality alone (2026-10-23)}\label{sec:planner}
+
+\begin{sloppypar}
+The planner decides what a brief must establish (3--6 propositions, both sides) and proposes, from the
+top 12 precedents, the holding each would be cited for. Only certified holdings reach the writer, so the
+planner bounds both what is argued and which authority can be used. It had only ever seen each
+precedent's card. \code{product/exp\_planner\_quality.py} held everything else fixed: the same 24 cases,
+the live ranking (deep read, top 12), verifier v2, and one writer. The arms were planner model $\times$
+prompt. \code{prop\_plan.v3} adds, under each card, the deep read's one-line reason and the two judgment
+passages most related to the memo's issues, and asks for every memo issue to be covered and for holdings
+to be grounded in the passages. Each arm's final brief was judged against the REFERENCE arm (qwen3-235b
++ \code{prop\_plan.v1}) by glm-5-3 in both orders. The judge saw each brief's own input, since each brief
+is written from its own planner's certified authorities.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{planner} & \textbf{W/L/T} & \textbf{errors arm/ref} & \textbf{auth./brief} & \textbf{unsupp.} & \textbf{on point} \\
+\midrule
+qwen3-235b + v1 (reference) & --- & --- & 8.21 & 17 & 0.442 \\
+\textbf{deepseek-v4-1-flash + v1} & \textbf{15 / 2 / 7} & \textbf{5 / 8.5} & 8.71 & 19 & 0.392 \\
+deepseek-v4-1-flash + v3 & 13 / 1 / 10 & 3 / 8.5 & 8.79 & 23 & 0.384 \\
+qwen35-397b + v1 (23 plans) & 4 / 6 / 13 & 5 / 5 & 8.30 & 5 & 0.455 \\
+qwen3-235b + v3 & 5 / 7 / 12 & 9 / 6 & 8.46 & 17 & 0.399 \\
+gemma4-31b + v1 & 0 / 8 / 16 & 10 / 5 & 7.29 & 4 & 0.451 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Final briefs against the reference arm's; certified authorities per brief;
+propositions left without authority (of about 140); share of certified authorities the usefulness judge
+(§\ref{sec:deepread}) rates on point. Certified share 0.96--0.99 in every arm.
+\code{product/experiments/planner\_quality.json}; runs in \code{product/data/planner\_quality\_runs.jsonl}.}
+\end{center}
+
+\begin{sloppypar}
+\begin{itemize}
+\item \textbf{deepseek plans better briefs.} With the writer fixed, its plans give briefs that win 15--2
+(sign test $p\approx0.002$) with fewer faithfulness errors (5 against 8.5).
+\item \textbf{The authorities it certifies are as good.} Its on-point share is lower (0.39 against 0.44)
+only because it certifies a few more authorities. Per brief and paired by case, on-point authorities are
+3.42 against 3.62 ($-0.21$ [$-0.79$, $+0.33$]), useful ones 7.75 against 7.33 ($+0.42$ [$-0.29$,
+$+1.08$]) and not-useful ones 0.96 against 0.88 ($+0.08$ [$-0.17$, $+0.33$]). None differs.
+\item \textbf{Judgment passages do not help the planner.} \code{prop\_plan.v3} is no better than
+\code{v1} for either model (qwen3-235b: 5--7 against the reference). The card is enough to plan from.
+The passages matter where the verifier and the deep read use them.
+\item \textbf{qwen35-397b leaves far fewer propositions unsupported} (5 against 17) but its briefs do not
+win. That is a lead for a later planner, not a result.
+\item \textbf{Decision.} The live planner is deepseek-v4-1-flash + \code{prop\_plan.v1} (16,000 tokens, two
+attempts), with qwen3-235b as the fallback. The brief records \code{planned\_by} beside
+\code{written\_by}.
+\end{itemize}
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{An outage, and what it changed} The experiment first held the writer at deepseek. At about
+30 concurrent calls Voyager answered its 10-minute generations with 500 pages and dropped connections,
+and 27 writer calls failed after four attempts. At 12 concurrent calls, 11 of 15 still failed over two
+hours, while short calls to the same model answered in seconds. The experiment's fixed writer became
+gemma4 + \code{brief.v5}, the runner-up of §\ref{sec:writerq}. Finished plans and verifications replayed
+from cache. For the live product the outage showed the fallbacks are needed, not optional, and that four
+attempts at a 25-minute deadline could keep a lawyer waiting over an hour and a half before one ran. The
+client gained a per-call \code{attempts}: the live writer and planner make two, then hand over. Both
+fallbacks are covered by tests.
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{End to end, during the outage} One held-out story (1223097) through the live pipeline,
+caches bypassed (\code{product/experiments/live\_e2e\_planner.json}). deepseek planned it. The deepseek
+writer timed out twice at 25 minutes, and \textbf{the gemma4 fallback wrote the brief}
+(\code{written\_by}). It covers 4 of 4 memo issues, and its 10 citations, 4 facts and 2 provisions all
+passed their checks. It took 58 minutes, 50 of them waiting on the failed writer. Until Voyager's long
+deepseek generations recover, live briefs are written by the runner-up writer after that wait. The
+order of fallbacks is right; whether the wait is worth it during an outage is a product choice.
+\end{sloppypar}
+
 \paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
 22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
 set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
@@ -2796,6 +2872,11 @@ signal.''
  & \textbf{Superseded (later on 2026-10-22).} It was chosen partly for speed. On quality alone,
    deepseek-v4-1-flash with \code{brief.v5} wins 24 of 24 against the reference and 24 of 24 head to head
    against gemma4 with the same prompt, with no faithfulness error found (§\ref{sec:writerq}). \\
+\addlinespace
+``Showing the planner the judgment text will improve its plans.''
+ & \textbf{Not measured to.} \code{prop\_plan.v3} (card + deep-read reason + passages) is no better than
+   the card-only \code{v1} for qwen3-235b (5--7) or deepseek (13--1 against 15--2). A better planner model
+   is what helped: deepseek's plans beat qwen3-235b's 15--2 (§\ref{sec:planner}). \\
 \bottomrule
 \end{longtable}
 }
@@ -2926,6 +3007,7 @@ VOYAGER\_NO\_CACHE=1 python -m product.exp\_writer; python -m product.exp\_write
 python -m product.exp\_recall\_ceiling; python -m product.exp\_rerank\_depth\\
 python -m product.exp\_deep\_read; python -m product.exp\_usefulness --deep-read deep\_read\_qwen3-235b-a22b-instruct-2507\_p200\_c3\_all [--card-only]\\
 VOYAGER\_NO\_CACHE=1 VOYAGER\_TIMEOUT\_S=600 VOYAGER\_DEADLINE\_S=900 python -m product.exp\_writer\_quality; python -m product.exp\_writer\_retry; python -m product.exp\_writer\_h2h\\
+VOYAGER\_TIMEOUT\_S=900 VOYAGER\_DEADLINE\_S=1500 python -m product.exp\_planner\_quality\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

@@ -1,0 +1,141 @@
+{
+ "n_cases": 24,
+ "fixed": {
+  "ranking": "deep read top 12",
+  "verifier": "v2, no display",
+  "writer": {
+   "model": "gemma4-31b-it",
+   "prompt": "brief.v5"
+  }
+ },
+ "reference_arm": "qwen3-235b-a22b-instruct-2507 + prop_plan.v1",
+ "judge": "glm-5-3, both orders",
+ "arms": {
+  "qwen3-235b-a22b-instruct-2507 + prop_plan.v1": {
+   "briefs": "24/24",
+   "status": {
+    "ok": 24
+   },
+   "holdings_proposed": 233,
+   "certified": 230,
+   "certified_share": 0.987,
+   "distinct_authorities_per_brief": 8.21,
+   "propositions_per_brief": 5.88,
+   "unsupported_propositions": 17,
+   "authority_usefulness_mean": 2.33,
+   "authority_useful_share": 0.893,
+   "authority_onpoint_share": 0.442
+  },
+  "deepseek-v4-1-flash + prop_plan.v1": {
+   "briefs": "24/24",
+   "status": {
+    "ok": 24
+   },
+   "holdings_proposed": 259,
+   "certified": 250,
+   "certified_share": 0.965,
+   "distinct_authorities_per_brief": 8.71,
+   "propositions_per_brief": 6.0,
+   "unsupported_propositions": 19,
+   "authority_usefulness_mean": 2.278,
+   "authority_useful_share": 0.89,
+   "authority_onpoint_share": 0.392,
+   "vs_ref": {
+    "arm": 15,
+    "ref": 2,
+    "tie": 7
+   },
+   "faith_errors_arm": 5.0,
+   "faith_errors_ref": 8.5
+  },
+  "qwen35-397b-a17b + prop_plan.v1": {
+   "briefs": "23/24",
+   "status": {
+    "ok": 23,
+    "plan_failed": 1
+   },
+   "holdings_proposed": 220,
+   "certified": 212,
+   "certified_share": 0.964,
+   "distinct_authorities_per_brief": 8.3,
+   "propositions_per_brief": 5.52,
+   "unsupported_propositions": 5,
+   "authority_usefulness_mean": 2.346,
+   "authority_useful_share": 0.895,
+   "authority_onpoint_share": 0.455,
+   "vs_ref": {
+    "arm": 4,
+    "ref": 6,
+    "tie": 13
+   },
+   "faith_errors_arm": 5.0,
+   "faith_errors_ref": 5.0
+  },
+  "gemma4-31b-it + prop_plan.v1": {
+   "briefs": "24/24",
+   "status": {
+    "ok": 24
+   },
+   "holdings_proposed": 198,
+   "certified": 192,
+   "certified_share": 0.97,
+   "distinct_authorities_per_brief": 7.29,
+   "propositions_per_brief": 5.33,
+   "unsupported_propositions": 4,
+   "authority_usefulness_mean": 2.349,
+   "authority_useful_share": 0.903,
+   "authority_onpoint_share": 0.451,
+   "vs_ref": {
+    "arm": 0,
+    "ref": 8,
+    "tie": 16
+   },
+   "faith_errors_arm": 10.0,
+   "faith_errors_ref": 5.0
+  },
+  "qwen3-235b-a22b-instruct-2507 + prop_plan.v3": {
+   "briefs": "24/24",
+   "status": {
+    "ok": 24
+   },
+   "holdings_proposed": 251,
+   "certified": 242,
+   "certified_share": 0.964,
+   "distinct_authorities_per_brief": 8.46,
+   "propositions_per_brief": 5.54,
+   "unsupported_propositions": 17,
+   "authority_usefulness_mean": 2.305,
+   "authority_useful_share": 0.906,
+   "authority_onpoint_share": 0.399,
+   "vs_ref": {
+    "arm": 5,
+    "ref": 7,
+    "tie": 12
+   },
+   "faith_errors_arm": 9.0,
+   "faith_errors_ref": 6.0
+  },
+  "deepseek-v4-1-flash + prop_plan.v3": {
+   "briefs": "24/24",
+   "status": {
+    "ok": 24
+   },
+   "holdings_proposed": 259,
+   "certified": 248,
+   "certified_share": 0.958,
+   "distinct_authorities_per_brief": 8.79,
+   "propositions_per_brief": 6.0,
+   "unsupported_propositions": 23,
+   "authority_usefulness_mean": 2.251,
+   "authority_useful_share": 0.872,
+   "authority_onpoint_share": 0.384,
+   "vs_ref": {
+    "arm": 13,
+    "ref": 1,
+    "tie": 10
+   },
+   "faith_errors_arm": 3.0,
+   "faith_errors_ref": 8.5
+  }
+ }
+}

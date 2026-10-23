@@ -85,10 +85,16 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | what the court cited, same judge | useful / on point | 0.52 / 0.25 -- the product's top 10 is MORE useful; court-cited recall understates the product |
 | writer chosen on quality (24 cases vs qwen3-235b + brief.v3, glm-5-3 both orders) | W/L/T, faithfulness errors | **deepseek-v4-1-flash + brief.v5: 24/0/0, 0 vs 50 errors** (needs 32k tokens; ~7 min); gemma4 + v5 16/0/8; head to head deepseek beats gemma4 24/0. **Live writer since 10-22**, brief.v6, gemma4 fallback |
 | live end to end, everything on (2 stories, caches bypassed) | brief complete / checks | 911 s and 704 s; 4/4 memo issues; every citation, fact, provision passes; quotes done during the write |
+| planner chosen on quality (24 cases, writer fixed, briefs vs qwen3-235b + prop_plan.v1) | W/L/T, errors | **deepseek + prop_plan.v1: 15/2/7, 5 vs 8.5 errors -- live planner since 10-23** (qwen3-235b fallback); on-point/useful authorities per brief within noise; prop_plan.v3 (judgment passages) no better |
+| live end to end during the deepseek outage (1 story, 10-23) | who wrote it / time | deepseek planned; deepseek writer timed out twice (25 min each) -> gemma4 fallback wrote it; 58 min; all checks pass |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and
 transformers 5 rejects torch 2.4), account `class_cse57382398fall2026`, qos `class`. See `sol/README.md`.
+
+**Voyager's deepseek endpoint fails long generations under load** (2026-10-23: 500 pages, dropped connections
+at 12-30 concurrent 10-minute calls; short calls fine). Run deepseek experiments at low concurrency; the live
+writer and planner make 2 attempts, then fall back.
 
 **Voyager caches responses server-side** (LiteLLM proxy; a repeat answers in ~0.07 s, logged by us as
 uncached). Any timing run must set `VOYAGER_NO_CACHE=1`, which now also sends `cache: {no-cache: true}`.

@@ -95,3 +95,17 @@ def test_writer_falls_back_and_records_who_wrote(monkeypatch):
     r = gb.plan_verify_write("head", ITEMS[:1], _verify, writer=spec)
     assert r["status"] == "ok" and r["brief"]["written_by"] == "fast + brief.v6"
     assert ("slow", "brief.v6", 2) in seen and ("fast", "brief.v6", None) in seen
+
+
+def test_planner_falls_back_and_records_who_planned(monkeypatch):
+    plan = gb.Plan(propositions=[gb.Prop(proposition="p", candidates=[gb.Cand(id="P1", holding="h1")])])
+    brief = gb.BriefV3(issues=[gb.IssueV3(issue="i", client_argument="c", opponent_argument="o", precedents=[{"id": "A1"}])])
+
+    def complete(messages, model=None, json_schema=None, prompt_id=None, max_tokens=None, **kw):
+        if json_schema is gb.Plan:
+            return SimpleNamespace(ok=True, parsed=None if model == "slow" else plan)
+        return SimpleNamespace(ok=True, parsed=brief)
+    monkeypatch.setattr(gb.client, "complete", complete)
+    monkeypatch.setattr(gb.client, "load_prompt", lambda pid: "")
+    r = gb.plan_verify_write("head", ITEMS[:1], _verify, planner={"model": "slow", "attempts": 2, "fallback": {"model": "fast"}})
+    assert r["status"] == "ok" and r["brief"]["planned_by"] == "fast + prop_plan.v1"

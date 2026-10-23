@@ -40,6 +40,23 @@ class U(BaseModel):
     why: str = ""
 
 
+def rate(story: str, m: dict, title: str, card: dict | None, text: str, card_only: bool = False):
+    """One blind usefulness rating, 0-3 (None if unparsed), and the judge's reason. Shared with
+    exp_planner_quality.py so the same (case, judgment) is rated once and read from cache after."""
+    query = (f"## CLIENT'S SITUATION\n\n{story}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}"
+             f"\nClaims: {'; '.join(m['claims'])}\nDoctrines: {'; '.join(m['doctrines'])}")
+    body = query + "\n\n## JUDGMENT\n\n" + render_card(1, title, card)
+    if card_only:
+        body += "\n\nPassages from the judgment: (not available -- judge from the card)"
+    else:
+        ps = best_passages(text, " ".join(m["issues"]) + " " + " ".join(m["doctrines"]), k=4) if text else []
+        body += "\n\nPassages from the judgment:\n" + "\n\n".join(f"[{i}] {q[:1200]}" for i, q in enumerate(ps, 1))
+    r = client.complete([{"role": "system", "content": client.load_prompt("usefulness_judge.v1")},
+                         {"role": "user", "content": body}], model=JUDGE, json_schema=U,
+                        prompt_id="usefulness_judge.v1", max_tokens=4000)
+    return (max(0, min(3, r.parsed.score)) if r.parsed is not None else None), (r.parsed.why if r.parsed else "")
+
+
 def rrf(lists, k=60):
     s = {}
     for L in lists:
@@ -93,20 +110,8 @@ def main():
 
     def one(p):
         c, x = p
-        m = memo[c]
-        query = (f"## CLIENT'S SITUATION\n\n{nar[c]}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}"
-                 f"\nClaims: {'; '.join(m['claims'])}\nDoctrines: {'; '.join(m['doctrines'])}")
-        body = query + "\n\n## JUDGMENT\n\n" + render_card(1, lg.titles.get(x, x), cards.get(x))
-        if args.card_only:
-            body += "\n\nPassages from the judgment: (not available -- judge from the card)"
-        else:
-            text = lg.text(x) or ""
-            ps = best_passages(text, " ".join(m["issues"]) + " " + " ".join(m["doctrines"]), k=4) if text else []
-            body += "\n\nPassages from the judgment:\n" + "\n\n".join(f"[{i}] {q[:1200]}" for i, q in enumerate(ps, 1))
-        r = client.complete([{"role": "system", "content": client.load_prompt("usefulness_judge.v1")},
-                             {"role": "user", "content": body}], model=JUDGE, json_schema=U,
-                            prompt_id="usefulness_judge.v1", max_tokens=4000)
-        return p, (max(0, min(3, r.parsed.score)) if r.parsed is not None else None), (r.parsed.why if r.parsed else "")
+        s_, why = rate(nar[c], memo[c], lg.titles.get(x, x), cards.get(x), lg.text(x) or "", args.card_only)
+        return p, s_, why
     with ThreadPoolExecutor(max_workers=16) as pool:
         got = list(pool.map(one, pairs))
     rate = {p: s for p, s, _ in got}

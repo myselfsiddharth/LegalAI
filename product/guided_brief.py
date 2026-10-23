@@ -49,6 +49,12 @@ WRITER = "qwen3-235b-a22b-instruct-2507"   # planner, and the writer every evalu
 # preference and fewer faithfulness errors (2.5 against 12.5 over 12 pairs; glm-5-3 judge, both orders --
 # product/experiments/writer_judge.json). qwen3-30b, faster still, lost 12 of 12.
 LIVE_WRITER_FAST = "gemma4-31b-it"
+# The live planner since 2026-10-23: deepseek-v4-1-flash + prop_plan.v1. Same fixed writer, its plans give
+# briefs that beat qwen3-235b's 15-2-7 with fewer faithfulness errors (5 against 8.5); per brief, useful
+# and on-point authorities are within noise of qwen3-235b's (product/experiments/planner_quality.json).
+# Showing the planner judgment passages (prop_plan.v3) did not help either model. qwen3-235b is the fallback.
+LIVE_PLANNER = {"model": "deepseek-v4-1-flash", "max_tokens": 16000, "deadline_s": 1500, "attempts": 2,
+                "fallback": {"model": WRITER}}
 # Since 2026-10-22 (later): quality only. deepseek-v4-1-flash + brief.v6 (brief.v5 plus provisions) beat
 # the reference 19-0 with 0 faithfulness errors against 40.5, and gemma4 + brief.v5 19-0 head to head
 # (product/experiments/writer_quality.json, writer_h2h.json). It reasons for ~7 minutes and needed a
@@ -202,12 +208,20 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     plist = "\n\n".join(f"P{i}. {it[1]}\n   Decided: {'; '.join(it[2]['issues_decided'])}\n"
                         f"   Holdings: {'; '.join(it[2]['holdings'])}" + (f"\n   From the judgment: {it[3]}" if len(it) > 3 and it[3] else "")
                         for i, it in enumerate(items, 1))
-    pspec = planner if isinstance(planner, dict) else {"model": planner}
-    r = client.complete([{"role": "system", "content": client.load_prompt(plan_prompt)},
-                         {"role": "user", "content": head + f"\n\n## PRECEDENTS\n\n{plist}"}],
-                        model=pspec["model"], json_schema=Plan, prompt_id=plan_prompt,
-                        max_tokens=pspec.get("max_tokens", 3000), deadline_s=pspec.get("deadline_s"))
-    if not r.ok or r.parsed is None:
+    # planner: a model name or a spec {"model", "max_tokens", "deadline_s", "attempts", "fallback": spec}
+    pspec, planned_by = (planner if isinstance(planner, dict) else {"model": planner}), None
+    while pspec and planned_by is None:
+        r = client.complete([{"role": "system", "content": client.load_prompt(plan_prompt)},
+                             {"role": "user", "content": head + f"\n\n## PRECEDENTS\n\n{plist}"}],
+                            model=pspec["model"], json_schema=Plan, prompt_id=plan_prompt,
+                            max_tokens=pspec.get("max_tokens", 3000), deadline_s=pspec.get("deadline_s"),
+                            attempts=pspec.get("attempts"))
+        if r.ok and r.parsed is not None:
+            planned_by = f"{pspec['model']} + {plan_prompt}"
+        else:
+            log(f"planner {pspec['model']} gave no plan; {'falling back' if pspec.get('fallback') else 'giving up'}")
+            pspec = pspec.get("fallback")
+    if planned_by is None:
         return {"status": "plan_failed"}
     clock["plan"] = time.time() - t0
     log(f"plan ok, {sum(len(p.candidates[:3]) for p in r.parsed.propositions)} holdings to verify")
@@ -280,6 +294,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         return {"status": "write_failed", "propositions": props_out, "checks": checks, "authorities": auth}
     b = w.parsed.model_dump()
     b["written_by"] = used
+    b["planned_by"] = planned_by
     log(f"brief written, {len(auth)} verified authorities")
     byid = {x["id"]: x for x in auth}
     pending = show is not None

@@ -19,7 +19,8 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
                          the propositions (both sides) and candidate holdings from P1..P12; each holding
                          is checked against the judgment by verifier_v2 (glm-5-3, court's own words, 8
                          passages, gpt-oss-120b rescue); brief.v4 is written only from the survivors,
-                         by gemma4-31b-it since 2026-10-22 (planner still qwen3-235b).
+                         by deepseek-v4-1-flash + brief.v6 (gemma4 fallback); planned by deepseek-v4-1-flash
+                         + prop_plan.v1 (qwen3-235b fallback) since 2026-10-23.
                          (Until 2026-10-21: brief.v2 over P1..P8, then verify_pair v1 after writing.)
   7b. quote display      B9: for each authority the brief CITES, does the quote shown carry the whole
                          holding? Re-pick up to three spans, name what stays unshown. Runs after the brief
@@ -48,7 +49,7 @@ from src.authorities.precedent_retrieve import rrf
 from src.authorities.retrieval import BM25Index, scrub_citations
 from src.llm import client
 from product.brief import norm
-from product.guided_brief import LIVE_WRITER, display_cited, plan_verify_write
+from product.guided_brief import LIVE_PLANNER, LIVE_WRITER, display_cited, plan_verify_write
 from product.verifier_v2 import ACCEPT, display_evidence, evidence, verify_pair_v2
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
@@ -299,7 +300,8 @@ class LexGraph:
         items = [(p["doc_id"], p["title"], p["card"]) for p in prec if p["card"]]
         ref_of = {p["doc_id"]: p["id"] for p in prec}   # planner numbers carded items only; map back by doc
         r = plan_verify_write(head, items, verify, provisions, show=self._shower(
-            {p["doc_id"]: p["title"] for p in prec}, as_of), defer_display=True, writer=LIVE_WRITER)
+            {p["doc_id"]: p["title"] for p in prec}, as_of), defer_display=True, writer=LIVE_WRITER,
+                              planner=LIVE_PLANNER)
         if r["status"] != "ok":
             return None, {"error": f"brief {r['status']}"}, None
         job = None
