@@ -69,8 +69,8 @@ with st.sidebar:
                 rec = json.loads(pick.read_text())
                 st.session_state.update(out=rec["out"], story=rec["story"], matter=rec["matter"], case=None)
     st.divider()
-    st.caption("Each run makes a few dozen model calls on ASU Voyager. The brief appears in a few minutes; "
-               "the quotes under each authority are then checked and filled in.")
+    st.caption("Each run reads the top candidate judgments and has a reasoning model write the brief on ASU "
+               "Voyager: about 12-15 minutes per story, chosen for quality over speed.")
 
 default = ex[case_id]["narrative"] if case_id else st.session_state.get("story", "")
 matter = st.text_input("Matter name", value=st.session_state.get("matter", ""),
@@ -81,7 +81,8 @@ story = st.text_area("Client's story", value=default, height=220,
 go = st.button("Prepare brief", type="primary", disabled=not story.strip())
 
 if go:
-    with st.spinner("Spotting issues, searching 6,911 judgments, reranking, checking good law, drafting…"):
+    with st.spinner("Spotting issues, searching 6,911 judgments, reading the top candidates, checking good law, "
+                    "drafting (about 12-15 minutes)…"):
         st.session_state["out"] = engine().analyse(story, as_of_year=as_of, exclude=exclude, defer_display=True)
         st.session_state.update(case=case_id, story=story, matter=matter)
 

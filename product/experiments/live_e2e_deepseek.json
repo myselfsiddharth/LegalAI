@@ -1,0 +1,58 @@
+{
+ "what": "live pipeline, deepseek-v4-1-flash + brief.v6 writer (gemma4 fallback), deep-read rerank, caches bypassed",
+ "date": "2026-10-22",
+ "runs": [
+  {
+   "case_id": "1153435",
+   "brief_ready_s": 911.1,
+   "total_s": 911.3,
+   "timings": {
+    "memo": 20.9,
+    "retrieve+rerank": 43.6,
+    "deep read": 47.2,
+    "brief(+elements tail)": 799.5,
+    "quote display": 0.0
+   },
+   "written_by": "deepseek-v4-1-flash + brief.v6",
+   "issues": 4,
+   "memo_issues": 4,
+   "gaps": 16,
+   "cert": {
+    "precedent_ok": 18,
+    "precedent_refused": null,
+    "fact_ok": 23,
+    "fact_refused": null,
+    "provision_ok": 11,
+    "provision_unverified": null,
+    "holdings_proposed": 9,
+    "holdings_refused": 0
+   }
+  },
+  {
+   "case_id": "120765903",
+   "brief_ready_s": 703.5,
+   "total_s": 703.5,
+   "timings": {
+    "memo": 21.4,
+    "retrieve+rerank": 45.0,
+    "deep read": 30.9,
+    "brief(+elements tail)": 606.1,
+    "quote display": 0.0
+   },
+   "written_by": "deepseek-v4-1-flash + brief.v6",
+   "issues": 4,
+   "memo_issues": 4,
+   "gaps": 10,
+   "cert": {
+    "precedent_ok": 6,
+    "precedent_refused": null,
+    "fact_ok": 19,
+    "fact_refused": null,
+    "provision_ok": 9,
+    "provision_unverified": null,
+    "holdings_proposed": 9,
+    "holdings_refused": 1
+   }
+  }
+ ]
+}

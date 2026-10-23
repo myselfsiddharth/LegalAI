@@ -48,7 +48,13 @@ WRITER = "qwen3-235b-a22b-instruct-2507"   # planner, and the writer every evalu
 # The live product's writer since 2026-10-22: 20 s against 68 s, level with qwen3-235b on blind pairwise
 # preference and fewer faithfulness errors (2.5 against 12.5 over 12 pairs; glm-5-3 judge, both orders --
 # product/experiments/writer_judge.json). qwen3-30b, faster still, lost 12 of 12.
-LIVE_WRITER = "gemma4-31b-it"
+LIVE_WRITER_FAST = "gemma4-31b-it"
+# Since 2026-10-22 (later): quality only. deepseek-v4-1-flash + brief.v6 (brief.v5 plus provisions) beat
+# the reference 19-0 with 0 faithfulness errors against 40.5, and gemma4 + brief.v5 19-0 head to head
+# (product/experiments/writer_quality.json, writer_h2h.json). It reasons for ~7 minutes and needed a
+# 32,000-token budget (14 of 33 calls hit 16,000 and were truncated); gemma4 is the fallback.
+LIVE_WRITER = {"model": "deepseek-v4-1-flash", "prompt": "brief.v6", "max_tokens": 32000, "deadline_s": 1500,
+               "fallback": {"model": LIVE_WRITER_FAST, "prompt": "brief.v6"}}
 TOP = 12
 
 
@@ -172,7 +178,7 @@ def writer_body(head: str, props_out: list[dict], auth: list[dict], provisions: 
 def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
                       log=lambda m: None, plan_prompt: str = "prop_plan.v1", workers: int = 16,
                       atomize: bool = False, show=None, defer_display: bool = False, concurrent: bool = True,
-                      writer: str = WRITER) -> dict:
+                      writer: str | dict = WRITER) -> dict:
     """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
 
     items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
@@ -240,7 +246,9 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
             ids.append(aid)
         props_out.append({"proposition": pr.proposition, "side": pr.side, "authorities": ids})
     body = writer_body(head, props_out, auth, provisions)
-    pid = "brief.v3" if provisions is None else "brief.v4"
+    # writer: a model name (the prompt follows `provisions`: brief.v3 without, brief.v4 with), or a spec
+    # {"model", "prompt", "max_tokens", "deadline_s", "fallback": spec} -- the live writer (LIVE_WRITER)
+    spec = writer if isinstance(writer, dict) else {"model": writer, "prompt": "brief.v3" if provisions is None else "brief.v4"}
     t0 = time.time()
     futs = {}
     if show is not None and concurrent:
@@ -249,13 +257,22 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         dpool = ThreadPoolExecutor(max_workers=max(1, min(workers, len(todo) or 1)))
         futs = {k: dpool.submit(show, *v) for k, v in todo.items()}
         dpool.shutdown(wait=False)
-    w = client.complete([{"role": "system", "content": client.load_prompt(pid)},
-                         {"role": "user", "content": body}],
-                        model=writer, json_schema=BriefV3, prompt_id=pid, max_tokens=3000)
+    used = None
+    while spec and used is None:
+        w = client.complete([{"role": "system", "content": client.load_prompt(spec["prompt"])},
+                             {"role": "user", "content": body}],
+                            model=spec["model"], json_schema=BriefV3, prompt_id=spec["prompt"],
+                            max_tokens=spec.get("max_tokens", 3000), deadline_s=spec.get("deadline_s"))
+        if w.ok and w.parsed is not None:
+            used = f"{spec['model']} + {spec['prompt']}"
+        else:
+            log(f"writer {spec['model']} gave no brief; {'falling back' if spec.get('fallback') else 'giving up'}")
+            spec = spec.get("fallback")
     clock["write"] = time.time() - t0
-    if not w.ok or w.parsed is None:
+    if used is None:
         return {"status": "write_failed", "propositions": props_out, "checks": checks, "authorities": auth}
     b = w.parsed.model_dump()
+    b["written_by"] = used
     log(f"brief written, {len(auth)} verified authorities")
     byid = {x["id"]: x for x in auth}
     pending = show is not None

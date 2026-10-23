@@ -53,7 +53,7 @@ let anyone write "we broke the benchmark"; `writeup/` says exactly what is defen
 ## The product (from 2026-10-16): a research-brief tool for litigators
 
 Direction set by the user: a world-class legal AI for **lawyers**, not class deliverables. Code in
-`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then the brief in ~2.5 min from pasting the story, its quotes 1-4 min later; ~60 s before the B9 display checks).
+`product/`; run `.venv/bin/streamlit run product/app.py` (first load ~100 s, then ~10 min per story: deep-read rerank plus a reasoning writer; quality over speed by the user's choice, 2026-10-22).
 `product/pipeline.py` is the single entry point: `LexGraph().analyse(story)`.
 
 Evaluated on 93 held-out cases retold as **client narratives** (no court history, statute numbers or
@@ -83,6 +83,8 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | card reranker over 200 or 500 instead of 50 | R@10 | 0.208 -> 0.187 (significant) -- coarse 0-3 ties; needs a second stage |
 | deep read (card + 4 judgment passages, 0-100) of score-3 cards in the top 200 (live since 10-22) | usefulness of top 10, glm-5-3 judge, 93 cases | useful 0.746 -> 0.776, on point 0.300 -> 0.338 (sig.; same direction judged from cards only); court R@10 flat 0.206 |
 | what the court cited, same judge | useful / on point | 0.52 / 0.25 -- the product's top 10 is MORE useful; court-cited recall understates the product |
+| writer chosen on quality (24 cases vs qwen3-235b + brief.v3, glm-5-3 both orders) | W/L/T, faithfulness errors | **deepseek-v4-1-flash + brief.v5: 24/0/0, 0 vs 50 errors** (needs 32k tokens; ~7 min); gemma4 + v5 16/0/8; head to head deepseek beats gemma4 24/0. **Live writer since 10-22**, brief.v6, gemma4 fallback |
+| live end to end, everything on (2 stories, caches bypassed) | brief complete / checks | 911 s and 704 s; 4/4 memo issues; every citation, fact, provision passes; quotes done during the write |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and

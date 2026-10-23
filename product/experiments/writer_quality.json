@@ -1,0 +1,113 @@
+{
+ "n_cases": 24,
+ "reference": "qwen3-235b-a22b-instruct-2507 + brief.v3 (stored)",
+ "judge": "glm-5-3, both orders",
+ "reference_memo_coverage": 1.0,
+ "arms": {
+  "gemma4-31b-it + brief.v3": {
+   "parsed": "24/24",
+   "median_secs": 0.0,
+   "arm_wins": 10,
+   "ref_wins": 4,
+   "ties": 10,
+   "faith_errors_arm": 5.5,
+   "faith_errors_ref": 25.0,
+   "memo_coverage": 0.844,
+   "invalid_ids": 0,
+   "facts_verbatim": 1.0
+  },
+  "gemma4-31b-it + brief.v5": {
+   "parsed": "24/24",
+   "median_secs": 0.0,
+   "arm_wins": 16,
+   "ref_wins": 0,
+   "ties": 8,
+   "faith_errors_arm": 3.0,
+   "faith_errors_ref": 30.5,
+   "memo_coverage": 1.0,
+   "invalid_ids": 0,
+   "facts_verbatim": 0.992
+  },
+  "qwen3-235b-a22b-instruct-2507 + brief.v5": {
+   "parsed": "24/24",
+   "median_secs": 0.0,
+   "arm_wins": 10,
+   "ref_wins": 8,
+   "ties": 6,
+   "faith_errors_arm": 20.5,
+   "faith_errors_ref": 21.5,
+   "memo_coverage": 1.0,
+   "invalid_ids": 0,
+   "facts_verbatim": 1.0
+  },
+  "qwen35-397b-a17b + brief.v5": {
+   "parsed": "24/24",
+   "median_secs": 0.0,
+   "arm_wins": 12,
+   "ref_wins": 3,
+   "ties": 9,
+   "faith_errors_arm": 12.0,
+   "faith_errors_ref": 31.5,
+   "memo_coverage": 1.0,
+   "invalid_ids": 0,
+   "facts_verbatim": 0.986
+  },
+  "minimax-m3 + brief.v5": {
+   "parsed": "0/24",
+   "median_secs": 0.0,
+   "arm_wins": 0,
+   "ref_wins": 0,
+   "ties": 0,
+   "faith_errors_arm": 0,
+   "faith_errors_ref": 0,
+   "memo_coverage": null,
+   "invalid_ids": 0,
+   "facts_verbatim": 0.0
+  },
+  "deepseek-v4-1-flash + brief.v5": {
+   "parsed": "19/24",
+   "median_secs": 0.0,
+   "arm_wins": 19,
+   "ref_wins": 0,
+   "ties": 0,
+   "faith_errors_arm": 0.0,
+   "faith_errors_ref": 40.5,
+   "memo_coverage": 1.0,
+   "invalid_ids": 0,
+   "facts_verbatim": 1.0
+  }
+ },
+ "deepseek_retry_32k": {
+  "cases": [
+   "180764019",
+   "527480",
+   "26963648",
+   "57017815",
+   "166999048"
+  ],
+  "parsed": 5,
+  "completion_tokens": [
+   18459,
+   10518,
+   14288,
+   16033,
+   13856
+  ],
+  "vs_ref": {
+   "deepseek": 5,
+   "ref": 0,
+   "tie": 0
+  },
+  "faith_errors": {
+   "deepseek": 0.0,
+   "ref": 9.5
+  },
+  "memo_coverage": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ]
+ }
+}

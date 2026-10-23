@@ -63,19 +63,20 @@ RETRY_NOTE = ("Your previous reply did not parse as the required JSON. "
               "Reply with ONLY the JSON value, no prose and no code fences.")
 
 
-def _with_deadline(fn, *args, **kwargs):
+def _with_deadline(fn, *args, deadline_s: float | None = None, **kwargs):
     """Run fn under a wall-clock deadline. On expiry raise TimeoutError; the worker thread is
     abandoned (its socket closes when the server finally answers or gives up), the caller is not."""
     global _DEADLINE_POOL
+    limit = deadline_s or DEADLINE_S
     if _DEADLINE_POOL is None:
         from concurrent.futures import ThreadPoolExecutor
         _DEADLINE_POOL = ThreadPoolExecutor(max_workers=256, thread_name_prefix="voyager")
     fut = _DEADLINE_POOL.submit(fn, *args, **kwargs)
     try:
-        return fut.result(timeout=DEADLINE_S)
+        return fut.result(timeout=limit)
     except TimeoutError:
         fut.cancel()
-        raise TimeoutError(f"no complete response within the {DEADLINE_S:.0f}s wall-clock deadline")
+        raise TimeoutError(f"no complete response within the {limit:.0f}s wall-clock deadline")
 MAX_ATTEMPTS = 4
 BACKOFF_BASE_S = 2.0
 
@@ -244,8 +245,12 @@ def complete(messages: Sequence[dict],
              prompt_id: str | None = None,
              seed: int | None = 0,
              use_cache: bool = True,
+             deadline_s: float | None = None,
              _retry_note: str | None = None) -> LLMResult:
     """One chat completion, cached and retried.
+
+    `deadline_s` raises this call's limits (the httpx read timeout and the wall-clock deadline) above
+    the global ones, for a reasoning model that thinks for minutes before its first byte.
 
     `json_schema` is a Pydantic model. When given, the reply is parsed and validated; on a
     validation failure we retry ONCE with the error appended to the conversation (§3.2),
@@ -273,7 +278,7 @@ def complete(messages: Sequence[dict],
                 if res.parsed is None and _retry_note is None:
                     return complete(messages, model=model, temperature=temperature, max_tokens=max_tokens,
                                     json_schema=json_schema, prompt_id=prompt_id, seed=seed,
-                                    use_cache=use_cache, _retry_note=RETRY_NOTE)
+                                    use_cache=use_cache, deadline_s=deadline_s, _retry_note=RETRY_NOTE)
             return res
 
     client = _get_client()
@@ -287,7 +292,9 @@ def complete(messages: Sequence[dict],
                 kwargs["seed"] = seed
             if NO_CACHE_READ:
                 kwargs["extra_body"] = {"cache": {"no-cache": True}}
-            resp = _with_deadline(client.chat.completions.create, **kwargs)
+            if deadline_s:
+                kwargs["timeout"] = deadline_s
+            resp = _with_deadline(client.chat.completions.create, deadline_s=deadline_s, **kwargs)
             text = (resp.choices[0].message.content or "")
             u = getattr(resp, "usage", None)
             pt = getattr(u, "prompt_tokens", 0) or 0
@@ -311,7 +318,7 @@ def complete(messages: Sequence[dict],
                     return complete(messages, model=model, temperature=temperature,
                                     max_tokens=max_tokens, json_schema=json_schema,
                                     prompt_id=prompt_id, seed=seed, use_cache=use_cache,
-                                    _retry_note=RETRY_NOTE)
+                                    deadline_s=deadline_s, _retry_note=RETRY_NOTE)
             return res
 
         except Exception as e:                                  # noqa: BLE001

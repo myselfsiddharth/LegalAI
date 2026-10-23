@@ -1,0 +1,22 @@
+{
+ "pairs": 19,
+ "a": "deepseek-v4-1-flash + brief.v5",
+ "b": "gemma4-31b-it + brief.v5",
+ "judge": "glm-5-3, both orders",
+ "deepseek_wins": 19,
+ "gemma_wins": 0,
+ "ties_or_flips": 0,
+ "faith_errors_deepseek": 0.0,
+ "faith_errors_gemma": 22.0,
+ "deepseek_retry_32k": {
+  "vs_gemma": {
+   "deepseek": 5,
+   "gemma": 0,
+   "tie": 0
+  },
+  "faith_errors": {
+   "deepseek": 0.0,
+   "gemma": 2.0
+  }
+ }
+}

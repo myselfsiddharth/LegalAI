@@ -2275,6 +2275,83 @@ the same retry on a cache hit. The 30-case pilot reproduces exactly from cache, 
 figures above are from the corrected rerun (1 unparsed read in 2,341).
 \end{sloppypar}
 
+\subsection{The brief writer, chosen on quality alone}\label{sec:writerq}
+
+\begin{sloppypar}
+§\ref{sec:writer} chose gemma4 partly for speed. With time no longer a constraint, the writer was chosen
+again on quality alone (\code{product/exp\_writer\_quality.py}). There were 24 held-out cases (the 12
+of §\ref{sec:writer} plus 12 more), identical writer input, and each arm's brief was judged against the
+REFERENCE, qwen3-235b + \code{brief.v3}, the brief stored for that case. The judge was glm-5-3 in both
+orders; a win needs the same pick both times. Reasoning models got 16,000 tokens and a 15-minute
+deadline. A new prompt, \code{brief.v5}, adds two kinds of rule to \code{brief.v3}. The first is
+coverage: one issue for each memo issue, never dropped. The second is four faithfulness rules, one
+for each error class the blind read of §\ref{sec:writer} found: no fact the story does not contain,
+authorities only for their verified holdings, no unsupported law as settled, and the opponent's
+authorities only in the opponent's argument.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{arm} & \textbf{parsed} & \textbf{W/L/T} & \textbf{errors arm/ref} & \textbf{cov.} & \textbf{s} \\
+\midrule
+\textbf{deepseek-v4-1-flash + v5} & 19/24 & \textbf{19 / 0 / 0} & \textbf{0 / 40.5} & 1.00 & 388 \\
+\quad + the 5 failures at 32k tokens & 5/5 & 5 / 0 / 0 & 0 / 9.5 & 1.00 & 403--677 \\
+gemma4-31b + v5 & 24/24 & 16 / 0 / 8 & 3 / 30.5 & 1.00 & 26 \\
+qwen35-397b + v5 & 24/24 & 12 / 3 / 9 & 12 / 31.5 & 1.00 & 425 \\
+gemma4-31b + v3 (live until now) & 24/24 & 10 / 4 / 10 & 5.5 / 25 & 0.84 & 22 \\
+qwen3-235b + v5 & 24/24 & 10 / 8 / 6 & 20.5 / 21.5 & 1.00 & 99 \\
+qwen3-235b-thinking + v5 & 8/9 & 2 / 2 / 4 & --- & --- & 456 \\
+minimax-m3 + v5 & 0/24 & --- & --- & --- & 250 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Wins, losses and ties against the reference (memo coverage 1.00).
+\code{product/experiments/writer\_quality.json}; briefs and reasons in
+\code{product/data/writer\_quality\_runs.jsonl}, the 32k rewrites in \code{writer\_retry\_runs.jsonl}.
+qwen3-235b-thinking was stopped after 9 cases (calls of 6--37 minutes, one unparsed at 37). AI judge.}
+\end{center}
+
+\begin{sloppypar}
+\begin{itemize}
+\item \textbf{The prompt matters for every model.} Coverage goes to 1.00 for all of them, and gemma4 goes
+from 10--4 to 16--0 with fewer errors. For qwen3-235b the faithfulness rules barely move its errors
+(20.5 against 21.5): instructions help a model that follows them.
+\item \textbf{deepseek-v4-1-flash is the best writer, by a wide margin}: 24 of 24 against the reference,
+with no faithfulness error found in any of its briefs. Head to head against gemma4 + \code{brief.v5}
+(\code{product/exp\_writer\_h2h.py}) it also wins 24 of 24, with 0 errors against 24.
+\item \textbf{Is the judge rewarding length?} deepseek's briefs are about twice the reference's length
+(median 1,188 words against 582; 12 gaps listed against 3--5; 10.5 citations against about 7). But
+gemma4 + \code{brief.v5} is shorter than the reference (402 words) and still wins 16--0, so length is not
+what the judge scores. The judge's reasons for deepseek are specific. It confines each authority to its
+verified holding, flags each unsupported proposition, puts adverse authorities in the opponent's
+argument, and makes conditional claims (``if possession was delivered\ldots''). One deepseek brief was
+also read by hand, not blind (claude-opus-5-5). That brief was case 160800474, where qwen3-30b had
+invented a delivery of possession. It found no invented fact. The brief identifies the case's
+weakness itself (``the story does not say the father or plaintiff ever took possession''), uses the
+``shield not a sword'' holding against the plaintiff where it belongs, and lists as a gap whether the
+decree directed delivery of possession.
+\item \textbf{Its five failures were truncation.} 14 of its 33 calls reached the 16,000-token cap, its
+reasoning included, so the JSON was cut off. At 32,000 all five parse (two needed 16,033 and 18,459
+tokens) and win.
+\item \textbf{Decision.} The live writer is deepseek-v4-1-flash with \code{brief.v6} (\code{brief.v5} plus
+provisions), a 32,000-token budget and a 25-minute call deadline. If it gives no brief, the fallback is
+gemma4 + \code{brief.v6}, and the brief records which writer produced it (\code{written\_by}). The client
+gained a per-call deadline for this. Its global limits stop a call at about two minutes, and deepseek
+thinks for 6--11.
+\end{itemize}
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{End to end with everything live} Two held-out stories through \code{pipeline.py}, caches
+bypassed: deep-read rerank, deepseek + \code{brief.v6}, quote display alongside
+(\code{product/experiments/live\_e2e\_deepseek.json}). Story 1153435: brief in 911\,s, 4 of 4 memo
+issues, 16 gaps; 18 citations, 23 facts and 11 provisions checked, none refused. Story 120765903: 704\,s,
+4 of 4 issues, 10 gaps; 6 citations, 19 facts, 9 provisions, none refused. Both were written by deepseek,
+with no fallback used. The quote display finished during the writer's call, so the brief arrives
+complete. A story now takes 12--15 minutes, by the user's choice of quality over speed.
+\end{sloppypar}
+
 \paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
 22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
 set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
@@ -2714,6 +2791,11 @@ signal.''
  & \textbf{Not on its own.} Four rerankers stall near 0.21; an independent judge rates the product's top 10
    75\% useful against 52\% for the court's own citations. The reading stage lifts useful and on-point
    precision by 3--5 points with court-cited recall flat (§\ref{sec:deepread}). \\
+\addlinespace
+``gemma4-31b is the best writer available.''
+ & \textbf{Superseded (later on 2026-10-22).} It was chosen partly for speed. On quality alone,
+   deepseek-v4-1-flash with \code{brief.v5} wins 24 of 24 against the reference and 24 of 24 head to head
+   against gemma4 with the same prompt, with no faithfulness error found (§\ref{sec:writerq}). \\
 \bottomrule
 \end{longtable}
 }
@@ -2843,6 +2925,7 @@ VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\
 VOYAGER\_NO\_CACHE=1 python -m product.exp\_writer; python -m product.exp\_writer\_judge\\
 python -m product.exp\_recall\_ceiling; python -m product.exp\_rerank\_depth\\
 python -m product.exp\_deep\_read; python -m product.exp\_usefulness --deep-read deep\_read\_qwen3-235b-a22b-instruct-2507\_p200\_c3\_all [--card-only]\\
+VOYAGER\_NO\_CACHE=1 VOYAGER\_TIMEOUT\_S=600 VOYAGER\_DEADLINE\_S=900 python -m product.exp\_writer\_quality; python -m product.exp\_writer\_retry; python -m product.exp\_writer\_h2h\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

@@ -13,7 +13,7 @@ def _stub_client(monkeypatch, cite):
     brief = gb.BriefV3(issues=[gb.IssueV3(issue="i", client_argument="c", opponent_argument="o",
                                           precedents=[{"id": a} for a in cite])])
 
-    def complete(messages, model=None, json_schema=None, prompt_id=None, max_tokens=None):
+    def complete(messages, model=None, json_schema=None, prompt_id=None, max_tokens=None, **kw):
         return SimpleNamespace(ok=True, parsed=plan if json_schema is gb.Plan else brief)
     monkeypatch.setattr(gb.client, "complete", complete)
     monkeypatch.setattr(gb.client, "load_prompt", lambda pid: "")
