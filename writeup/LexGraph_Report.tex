@@ -2150,6 +2150,131 @@ pole. Second, gemma4 writes two or three issues where qwen3-235b wrote about fou
 targets.
 \end{sloppypar}
 
+\subsection{Precedents: a deeper pool, a stage that reads the judgments, and the right measure}\label{sec:deepread}
+
+\begin{sloppypar}
+On 2026-10-22 the user set the priority: the best results in the industry; time is not a constraint.
+Precedent retrieval is the weakest step. Every reranker so far (five models, cited-for signals, card
+retrievers, a citation-trained cross-encoder) has landed near court-cited R@10 0.21. This section asks
+where the targets are lost, and whether the measure is right.
+\end{sloppypar}
+
+\paragraph{Where the targets are} \code{product/exp\_recall\_ceiling.py}, the pipeline's own first stage
+(narrative + memo, RRF of full-text BM25 and dense), taken deeper:
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{candidates} & 10 & 50 & 100 & 200 & 500 & 1000 \\
+\midrule
+\textbf{court-cited recall} & 0.172 & 0.360 & 0.479 & 0.565 & 0.697 & 0.778 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{\code{product/experiments/recall\_ceiling.json}, 93 held-out narratives, reachable
+targets.}
+\end{center}
+
+\begin{sloppypar}
+The reranker had only ever seen the top 50, which hold about half of what 500 hold. The citation graph is
+a weaker source: the cases the top 50 cite add a median 57 candidates, capture 11\% of all targets,
+and give +9 points for 50 extra slots, against +12 for 50 more slots of depth.
+\end{sloppypar}
+
+\paragraph{A deeper pool alone makes the card reranker worse} \code{product/exp\_rerank\_depth.py}, the
+same reranker (\code{rerank.v1}, qwen3-235b, ten cards per call) over the top 500, 4,650 calls:
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{candidates reranked} & 50 & 100 & 200 & 500 \\
+\midrule
+R@10 & 0.208 & 0.194 & 0.187 & 0.187 \\
+vs 50 & --- & $-0.014$ & $-0.022$ & $-0.022$ \\
+median candidates scoring 3 & 9 & 15 & 26 & 45 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{95\% CIs against 50: [$-0.030$, $-0.001$] at 100, [$-0.040$, $-0.006$] at 200 and 500.
+\code{product/experiments/rerank\_depth.json}.}
+\end{center}
+
+\begin{sloppypar}
+The card score has real signal but is coarse. In the top 500, court-cited precedents score 3 in 43\% of
+cases and other judgments in 8.5\%, about five times enriched. But a deeper pool adds more 3s than
+targets. A perfect second stage over the score-3 candidates of the top 200 (median 26) could reach
+R@10 0.259. Over the score-2-or-3 candidates of the top 500 (median 161) it could reach 0.53.
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{A stage that reads the judgments} \code{product/deep\_read.py}: each score-3 candidate of the
+top 200 is read, its card plus the four passages of the judgment most related to the memo's issues
+(BM25 within the judgment). \code{deep\_read.v1} (qwen3-235b) scores it 0--100 for how likely a lawyer
+arguing this client's case would cite it. On 93 narratives (2,341 reads), \textbf{court-cited R@10 does
+not move}: 0.206 against 0.208, CI [$-0.031$, $+0.026$]. Within the read set the scores separate
+targets from the rest only moderately (pilot: mean 78 against 61, AUC 0.73), and they cluster at 75, 90
+and 95. Fusing first-stage, card and read orders gives 0.216.
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{Court-cited recall is the wrong ceiling} Four different rerankers stall at the same number,
+and the earlier relevance study (§\ref{sec:relevance}) found the product's top 10 more useful than the
+court's own citations. That study had two weaknesses: 15 cases, and a rater who read the same cards the
+reranker scores. \code{product/exp\_usefulness.py} repeats it at scale with a different judge. All four
+systems' top 10s and every court-cited precedent are pooled per case, deduplicated and rated once
+(2,394 judgments, 93 cases), blind to source. The judge is glm-5-3 (\code{usefulness\_judge.v1}), not
+the reranker. It rates 0--3 for usefulness to the lawyer, from the card plus four judgment passages. A
+second pass rates from the card alone, the card reranker's own representation, so a reading-stage
+advantage that survives it is not an artifact of judge and reranker both reading passages.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{judge reads passages}} & \multicolumn{2}{c}{\textbf{judge reads card only}} & \\
+\textbf{ranking} & \textbf{useful} & \textbf{on point} & \textbf{useful} & \textbf{on point} & \textbf{court R@10} \\
+\midrule
+first stage & 0.537 & 0.198 & 0.444 & 0.152 & 0.172 \\
+card rerank, top 50 (shipped) & 0.746 & 0.300 & 0.669 & 0.257 & 0.208 \\
+\textbf{deep read, top 200} & \textbf{0.776} & \textbf{0.338} & \textbf{0.718} & \textbf{0.290} & 0.206 \\
+fusion (first, card, read) & 0.766 & 0.320 & 0.697 & 0.274 & 0.216 \\
+\midrule
+\emph{the court's own citations} & \emph{0.519} & \emph{0.246} & \emph{0.431} & \emph{0.188} & --- \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Share of the top 10 rated useful ($\geq$2) or on point (3). Deep read against shipped:
+useful $+0.030$ [$+0.003$, $+0.058$], on point $+0.038$ [$+0.015$, $+0.061$] from passages; $+0.049$
+[$+0.020$, $+0.080$] and $+0.033$ [$+0.014$, $+0.053$] from cards alone.
+\code{product/experiments/usefulness\_*\_all\{,\_cardonly\}.json}; ratings with reasons in
+\code{product/data/usefulness\_*.jsonl}. AI judge, not a lawyer.}
+\end{center}
+
+\begin{itemize}
+\item \textbf{The product's top 10 is more useful than the court's citations}: 75\% against 52\% useful
+(67\% against 43\% from cards). A second judge, with a different model and evidence and at six times
+the scale, agrees with §\ref{sec:relevance}. Court-cited recall measures agreement with one bench's
+selection, and that selection is a small part of the useful law.
+\item \textbf{The reranker's value is confirmed}: $+21$ points of useful precedents over the first stage
+($-0.21$ [$-0.25$, $-0.17$] for the first stage against shipped).
+\item \textbf{The reading stage adds a small, consistent gain}: about $+3$ to $+5$ points of useful and
+$+3$ to $+4$ of on-point precedents, significant under both judge inputs. That is about one more useful
+judgment in every three briefs' top 10s, with court-cited recall unchanged. Shipped: the live
+pipeline now card-scores 200 candidates and reads every score-3 one (\code{TOP\_RERANK = 200}); the app
+shows each precedent's read score and the one-line reason.
+\item \textbf{Caveats.} The judge is an AI. Its 52\% for the court's own citations is the calibration
+point (the earlier rater gave 58\%). Only a lawyer's ratings settle usefulness (B7). The deep read
+costs about 25 extra calls per story, which no longer matters.
+\end{itemize}
+
+\begin{sloppypar}
+\paragraph{A cache defect found on the way} A cached reply that did not parse was returned as unparsed,
+while a live one is retried with a ``reply with only the JSON'' note. A rerun from cache therefore
+showed 15 dropped reads (of 809) that the original run never had. \code{src/llm/client.py} now takes
+the same retry on a cache hit. The 30-case pilot reproduces exactly from cache, and the 93-case
+figures above are from the corrected rerun (1 unparsed read in 2,341).
+\end{sloppypar}
+
 \paragraph{Note on the coverage figures} On these 30 cases v1's first quote shows the whole holding
 22\% of the time and the displayed quotes 56\%, against 8/48 (17\%) and 26/48 (54\%) on the B9 gold
 set: a different sample (there, at most one gold-labelled holding per case; here, every holding of 30
@@ -2580,6 +2705,15 @@ signal.''
 ``A faster writer must be a worse one.''
  & \textbf{Not for gemma4-31b.} 20\,s against 68\,s, level on pairwise preference (3--3, 6 ties or order
    flips), fewer faithfulness errors (2.5 against 12.5); it covers fewer issues. AI judge, 12 pairs. \\
+\addlinespace
+``Reranking a deeper pool finds more of what the court cited.''
+ & \textbf{No, not with the card reranker.} R@10 0.208 at 50 falls to 0.187 at 200 and 500
+   (significant): the coarse 0--3 score ties too many candidates (§\ref{sec:deepread}). \\
+\addlinespace
+``Court-cited recall is the measure to optimise.''
+ & \textbf{Not on its own.} Four rerankers stall near 0.21; an independent judge rates the product's top 10
+   75\% useful against 52\% for the court's own citations. The reading stage lifts useful and on-point
+   precision by 3--5 points with court-cited recall flat (§\ref{sec:deepread}). \\
 \bottomrule
 \end{longtable}
 }
@@ -2707,6 +2841,8 @@ python -m product.exp\_quote\_sufficiency v2\\
 caffeinate -dimsu python -u -m product.exp\_atomic\_holdings \quad\textit{(then --atomize; --ci: no calls)}\\
 VOYAGER\_NO\_CACHE=1 python -u -m product.exp\_atomic\_holdings --latency \quad\textit{(then --interleave, --display)}\\
 VOYAGER\_NO\_CACHE=1 python -m product.exp\_writer; python -m product.exp\_writer\_judge\\
+python -m product.exp\_recall\_ceiling; python -m product.exp\_rerank\_depth\\
+python -m product.exp\_deep\_read; python -m product.exp\_usefulness --deep-read deep\_read\_qwen3-235b-a22b-instruct-2507\_p200\_c3\_all [--card-only]\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

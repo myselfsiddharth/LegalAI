@@ -1,0 +1,17 @@
+{
+ "n": 30,
+ "model": "qwen3-235b-a22b-instruct-2507",
+ "pool": 200,
+ "min_card_score": 3,
+ "deep_reads": 809,
+ "unparsed": 0,
+ "r10_card_rerank_top50": 0.245,
+ "r10_card_rerank_top200": 0.2334,
+ "r10_deep_read": 0.2463,
+ "deep_read_vs_card50": 0.0013,
+ "ci95": [
+  -0.0445,
+  0.0444
+ ],
+ "ceiling_read_set": 0.3202
+}

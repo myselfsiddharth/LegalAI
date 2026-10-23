@@ -190,8 +190,11 @@ if out:
         for p in out["precedents"]:
             with st.container(border=True):
                 mark = " · ⭐ cited by the court" if p["doc_id"] in court else ""
-                st.markdown(f"**{p['id']}. {p['title']}** ({p['year']}) — relevance {p['relevance']}/3 · "
+                read = f" · read {p['read_score']}/100" if p.get("read_score") is not None else ""
+                st.markdown(f"**{p['id']}. {p['title']}** ({p['year']}) — relevance {p['relevance']}/3{read} · "
                             f"{BADGE[p['good_law']['status']]}{mark}")
+                if p.get("read_why"):
+                    st.caption(f"Why it ranks here (from reading the judgment): {p['read_why']}")
                 g = p["good_law"]
                 st.caption(f"later courts: followed {g['followed']} · distinguished {g['distinguished']} · "
                            f"doubted {g['doubted']} · overruled {g['overruled']}")

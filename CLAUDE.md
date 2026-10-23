@@ -79,6 +79,10 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | quote display started with the writer (live since 10-22) | median wait for quotes after the brief | 130 -> 64 s (5/5 lower); brief-ready and total within endpoint noise; 47 vs 40 holdings displayed |
 | fast writers on brief.v3 (12 pairs vs qwen3-235b, glm-5-3 judge both orders + blind AI read) | wins / faithfulness errors | qwen3-30b (14 s): lost 12/12, 30 vs 5 errors despite passing every mechanical check. **gemma4-31b (20 s): 3-3-6, 2.5 vs 12.5 errors -- live writer since 10-22**; covers fewer issues |
 | live pipeline end to end, gemma writer (3 stories, caches bypassed) | time from story to brief on screen | 122 / 145 / 166 s; quotes +77-220 s; all citations, facts, provisions pass |
+| first-stage depth (recall ceiling) | court-cited recall at 50 / 200 / 500 / 1000 | 0.36 / 0.56 / 0.70 / 0.78; citation-graph expansion adds less per slot than depth |
+| card reranker over 200 or 500 instead of 50 | R@10 | 0.208 -> 0.187 (significant) -- coarse 0-3 ties; needs a second stage |
+| deep read (card + 4 judgment passages, 0-100) of score-3 cards in the top 200 (live since 10-22) | usefulness of top 10, glm-5-3 judge, 93 cases | useful 0.746 -> 0.776, on point 0.300 -> 0.338 (sig.; same direction judged from cards only); court R@10 flat 0.206 |
+| what the court cited, same judge | useful / on point | 0.52 / 0.25 -- the product's top 10 is MORE useful; court-cited recall understates the product |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and
@@ -86,6 +90,9 @@ transformers 5 rejects torch 2.4), account `class_cse57382398fall2026`, qos `cla
 
 **Voyager caches responses server-side** (LiteLLM proxy; a repeat answers in ~0.07 s, logged by us as
 uncached). Any timing run must set `VOYAGER_NO_CACHE=1`, which now also sends `cache: {no-cache: true}`.
+
+**Court-cited recall is a proxy, not the goal**: four rerankers stall near 0.21 while judged usefulness moves.
+Report usefulness (blind judge, both card-only and passage inputs) beside it.
 
 Rules learned building it: **cards rerank, they must not retrieve** (card retrievers + card reranker =
 correlated errors, 0.215 -> 0.192); memo-named provisions are right only 21% -- never show them

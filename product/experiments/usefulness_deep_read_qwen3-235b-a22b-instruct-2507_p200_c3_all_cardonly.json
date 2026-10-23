@@ -1,0 +1,76 @@
+{
+ "n": 93,
+ "judge": "glm-5-3",
+ "prompt": "usefulness_judge.v1",
+ "rated": 2394,
+ "unrated": 0,
+ "court_cited_useful_share": 0.431,
+ "court_cited_onpoint_share": 0.188,
+ "systems": {
+  "first_stage": {
+   "p10_useful": 0.444,
+   "p10_onpoint": 0.152,
+   "mean": 1.534,
+   "r10_court": 0.172,
+   "useful_vs_shipped": -0.225,
+   "useful_ci95": [
+    -0.263,
+    -0.186
+   ],
+   "onpoint_vs_shipped": -0.105,
+   "onpoint_ci95": [
+    -0.133,
+    -0.08
+   ]
+  },
+  "card_top50 (shipped)": {
+   "p10_useful": 0.669,
+   "p10_onpoint": 0.257,
+   "mean": 1.917,
+   "r10_court": 0.208,
+   "useful_vs_shipped": 0.0,
+   "useful_ci95": [
+    0.0,
+    0.0
+   ],
+   "onpoint_vs_shipped": 0.0,
+   "onpoint_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "deep_read_top200": {
+   "p10_useful": 0.718,
+   "p10_onpoint": 0.29,
+   "mean": 1.995,
+   "r10_court": 0.206,
+   "useful_vs_shipped": 0.049,
+   "useful_ci95": [
+    0.02,
+    0.08
+   ],
+   "onpoint_vs_shipped": 0.033,
+   "onpoint_ci95": [
+    0.014,
+    0.053
+   ]
+  },
+  "rrf(first,card,deep)": {
+   "p10_useful": 0.697,
+   "p10_onpoint": 0.274,
+   "mean": 1.966,
+   "r10_court": 0.216,
+   "useful_vs_shipped": 0.028,
+   "useful_ci95": [
+    0.015,
+    0.042
+   ],
+   "onpoint_vs_shipped": 0.017,
+   "onpoint_ci95": [
+    0.009,
+    0.027
+   ]
+  }
+ },
+ "judge_input": "card only"
+}

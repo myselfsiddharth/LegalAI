@@ -59,6 +59,8 @@ DEADLINE_S = float(os.environ.get("VOYAGER_DEADLINE_S", str(TIMEOUT_S + 30)))
 # plan and verify calls on 2026-10-21. So the same switch also asks the proxy not to serve from cache.
 NO_CACHE_READ = os.environ.get("VOYAGER_NO_CACHE") == "1"
 _DEADLINE_POOL = None
+RETRY_NOTE = ("Your previous reply did not parse as the required JSON. "
+              "Reply with ONLY the JSON value, no prose and no code fences.")
 
 
 def _with_deadline(fn, *args, **kwargs):
@@ -266,6 +268,12 @@ def complete(messages: Sequence[dict],
                             completion_tokens=hit["completion_tokens"])
             if json_schema is not None:
                 res.parsed = _validate(res.text, json_schema)
+                # a cached reply that does not parse must take the same retry a live one takes, or a
+                # rerun from cache reports drops the original run never had (15 of 809 deep reads)
+                if res.parsed is None and _retry_note is None:
+                    return complete(messages, model=model, temperature=temperature, max_tokens=max_tokens,
+                                    json_schema=json_schema, prompt_id=prompt_id, seed=seed,
+                                    use_cache=use_cache, _retry_note=RETRY_NOTE)
             return res
 
     client = _get_client()
@@ -300,12 +308,10 @@ def complete(messages: Sequence[dict],
             if json_schema is not None:
                 res.parsed = _validate(text, json_schema)
                 if res.parsed is None and _retry_note is None:
-                    note = ("Your previous reply did not parse as the required JSON. "
-                            "Reply with ONLY the JSON value, no prose and no code fences.")
                     return complete(messages, model=model, temperature=temperature,
                                     max_tokens=max_tokens, json_schema=json_schema,
                                     prompt_id=prompt_id, seed=seed, use_cache=use_cache,
-                                    _retry_note=note)
+                                    _retry_note=RETRY_NOTE)
             return res
 
         except Exception as e:                                  # noqa: BLE001

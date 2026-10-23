@@ -9,7 +9,9 @@ Every step is the one measured in product/experiments/ on 93 held-out client nar
   2. precedents          RRF of full-text BM25 and dense over facts. Card retrievers were tested and
                          dropped: they lift first-stage R@10 (0.173 -> 0.191) but defeat the reranker,
                          which judges by the same cards (final 0.192 vs 0.215) -- correlated errors.
-  3. rerank              rerank.v1 over the top 50, ten cards per call
+  3. rerank              rerank.v1 over the top 200 (was 50), ten cards per call; then every card scoring 3
+                         is READ (deep_read.v1: card + four passages of the judgment, 0-100) and those lead
+                         the order -- +3.7 on-point precision in the top 10 on 93 held-out narratives
   4. good law            treatments by later courts (direction-checked), as of the query date
   5. statutes            kNN vote over the 25 most similar decided cases
   6. elements            S4 (element_satisfy.v2) on the narrative's sentences
@@ -50,12 +52,17 @@ from product.guided_brief import LIVE_WRITER, display_cited, plan_verify_write
 from product.verifier_v2 import ACCEPT, display_evidence, evidence, verify_pair_v2
 from product.elements_narrative import sentences
 from product.issue_memo import memo_text, one as issue_memo
+from product.deep_read import issues_text, order as deep_order, read_one
 from product.rerank import score_batch
 
 P = paths.ROOT / "product"
 IDX = P / "index"
 MODEL = "qwen3-235b-a22b-instruct-2507"
-TOP_RERANK, TOP_BRIEF, TOP_STAT, K_NN = 50, 12, 10, 25
+TOP_RERANK, TOP_BRIEF, TOP_STAT, K_NN = 200, 12, 10, 25
+# 200 candidates, card-scored; every one scoring 3 is then read (deep_read). Until 2026-10-22 the top 50
+# were card-scored and that was the order: first-stage recall is 0.36 at 50 and 0.56 at 200, but the card
+# reranker alone does worse on a deeper pool (R@10 0.208 -> 0.187) -- it needs the reading stage.
+RETRIEVE_DEPTH = 500
 
 
 class LexGraph:
@@ -131,16 +138,16 @@ class LexGraph:
         return {"status": status, "followed": c["FOLLOWED"], "distinguished": c["DISTINGUISHED"],
                 "doubted": c["DOUBTED"], "overruled": c["OVERRULED"], "negative_quotes": neg}
 
-    def retrieve(self, text: str, qvec: np.ndarray, as_of: int | None, exclude: set) -> list[str]:
+    def retrieve(self, text: str, qvec: np.ndarray, as_of: int | None, exclude: set, n: int = 200) -> list[str]:
         before = None if as_of is None else as_of - 1
-        bf = [d for d, _ in self.bm_full.search(text, 200, before_year=before, exclude=exclude)]
+        bf = [d for d, _ in self.bm_full.search(text, n, before_year=before, exclude=exclude)]
         s = self.D @ qvec
         if as_of is not None:
             s[self.pyear >= as_of] = -9
         for d in exclude:
             if d in self.pos:
                 s[self.pos[d]] = -9
-        dn = [self.pool[i] for i in np.argsort(-s)[:200]]
+        dn = [self.pool[i] for i in np.argsort(-s)[:n]]
         return rrf([bf, dn])
 
     def statutes(self, qvec: np.ndarray, as_of: int | None, exclude: set) -> list[str]:
@@ -199,18 +206,27 @@ class LexGraph:
         t["memo"] = time.time() - t0
 
         t0 = time.time()
-        cands = self.retrieve(query, qvec, as_of_year, exclude)[:TOP_RERANK]
+        cands = self.retrieve(query, qvec, as_of_year, exclude, n=RETRIEVE_DEPTH)[:TOP_RERANK]
         rq = (f"## CLIENT'S SITUATION\n\n{narrative}\n\n## ISSUE MEMO\n\nIssues: {'; '.join(m['issues'])}"
               f"\nClaims: {'; '.join(m['claims'])}\nDoctrines: {'; '.join(m['doctrines'])}")
         items = [(d, self.titles[d], self.cards.get(d)) for d in cands]
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        with ThreadPoolExecutor(max_workers=20) as pool:
             parts = list(pool.map(lambda i: score_batch(rq, items[i:i + 10], MODEL), range(0, len(items), 10)))
         sc = {k: v for p in parts for k, v in p.items()}
-        ranked = sorted(cands, key=lambda d: (-sc.get(d, 1), cands.index(d)))
         t["retrieve+rerank"] = time.time() - t0
+
+        t0 = time.time()
+        it = issues_text(m)
+        to_read = [d for d in cands if sc.get(d) == 3]
+        with ThreadPoolExecutor(max_workers=24) as pool:
+            reads = dict(zip(to_read, pool.map(lambda d: read_one(rq, it, self.titles[d], self.cards.get(d),
+                                                                   self.text(d) or ""), to_read)))
+        ranked = deep_order(cands, sc, {d: r["score"] for d, r in reads.items()})
+        t["deep read"] = time.time() - t0
 
         prec = [{"id": f"P{i}", "doc_id": d, "title": self.titles[d], "year": self.years[d],
                  "url": self.urls.get(d), "relevance": sc.get(d), "card": self.cards.get(d),
+                 "read_score": reads.get(d, {}).get("score"), "read_why": reads.get(d, {}).get("why", ""),
                  "good_law": self.good_law(d, as_of_year)}
                 for i, d in enumerate(ranked[:TOP_BRIEF], 1)]
         # Articles 136 and 142 are the Supreme Court's own appeal and remedial jurisdiction: present in

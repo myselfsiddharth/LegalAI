@@ -1,0 +1,74 @@
+{
+ "n": 93,
+ "sanity_r50_stored_candidates": 0.3633,
+ "first_stage_recall": {
+  "r10": 0.1723,
+  "r50": 0.3597,
+  "r100": 0.4787,
+  "r200": 0.5647,
+  "r500": 0.6972,
+  "r1000": 0.7784
+ },
+ "graph_capture_of_targets_missed_by_top50": {
+  "cites_top10": {
+   "share_of_all_targets": 0.0541,
+   "median_added_candidates": 12.0
+  },
+  "cites_top20": {
+   "share_of_all_targets": 0.078,
+   "median_added_candidates": 23.0
+  },
+  "cites_top50": {
+   "share_of_all_targets": 0.1125,
+   "median_added_candidates": 57.0
+  },
+  "cited_by_top10": {
+   "share_of_all_targets": 0.0143,
+   "median_added_candidates": 4.0
+  },
+  "cited_by_top20": {
+   "share_of_all_targets": 0.0187,
+   "median_added_candidates": 9.0
+  },
+  "cited_by_top50": {
+   "share_of_all_targets": 0.0253,
+   "median_added_candidates": 26.0
+  },
+  "either_top10": {
+   "share_of_all_targets": 0.0666,
+   "median_added_candidates": 17.0
+  },
+  "either_top20": {
+   "share_of_all_targets": 0.091,
+   "median_added_candidates": 32.0
+  },
+  "either_top50": {
+   "share_of_all_targets": 0.1306,
+   "median_added_candidates": 79.0
+  }
+ },
+ "pool50_plus_cocitation_ranked": {
+  "top10": {
+   "+10": 0.3828,
+   "+25": 0.4071,
+   "+50": 0.4138,
+   "+100": 0.4138
+  },
+  "top20": {
+   "+10": 0.3963,
+   "+25": 0.4212,
+   "+50": 0.4347,
+   "+100": 0.4377
+  },
+  "top50": {
+   "+10": 0.3987,
+   "+25": 0.4182,
+   "+50": 0.4518,
+   "+100": 0.4665
+  }
+ },
+ "pool50_plus_next_depth": {
+  "+50": 0.4787,
+  "+150": 0.5647
+ }
+}
