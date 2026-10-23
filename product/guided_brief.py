@@ -53,8 +53,10 @@ LIVE_WRITER_FAST = "gemma4-31b-it"
 # the reference 19-0 with 0 faithfulness errors against 40.5, and gemma4 + brief.v5 19-0 head to head
 # (product/experiments/writer_quality.json, writer_h2h.json). It reasons for ~7 minutes and needed a
 # 32,000-token budget (14 of 33 calls hit 16,000 and were truncated); gemma4 is the fallback.
+# Two attempts, then the fallback: on 2026-10-23 its 10-minute generations failed for hours with connection
+# errors and 500 pages while short calls still answered.
 LIVE_WRITER = {"model": "deepseek-v4-1-flash", "prompt": "brief.v6", "max_tokens": 32000, "deadline_s": 1500,
-               "fallback": {"model": LIVE_WRITER_FAST, "prompt": "brief.v6"}}
+               "attempts": 2, "fallback": {"model": LIVE_WRITER_FAST, "prompt": "brief.v6"}}
 TOP = 12
 
 
@@ -178,7 +180,7 @@ def writer_body(head: str, props_out: list[dict], auth: list[dict], provisions: 
 def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, provisions: list[str] | None = None,
                       log=lambda m: None, plan_prompt: str = "prop_plan.v1", workers: int = 16,
                       atomize: bool = False, show=None, defer_display: bool = False, concurrent: bool = True,
-                      writer: str | dict = WRITER) -> dict:
+                      writer: str | dict = WRITER, planner: str | dict = WRITER) -> dict:
     """The shared core, used by the evaluation (guided) and the live product (pipeline._brief).
 
     items: (doc_id, title, card) in rank order, shown to the planner as P1..Pn.
@@ -196,11 +198,15 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     (`display_futures` when concurrent, else runs it itself -- pipeline.show_evidence)."""
     clock = {}
     t0 = time.time()
-    plist = "\n\n".join(f"P{i}. {t}\n   Decided: {'; '.join(cd['issues_decided'])}\n"
-                        f"   Holdings: {'; '.join(cd['holdings'])}" for i, (_, t, cd) in enumerate(items, 1))
+    # an item may carry a 4th element: text from the judgment itself (prop_plan.v3), shown under the card
+    plist = "\n\n".join(f"P{i}. {it[1]}\n   Decided: {'; '.join(it[2]['issues_decided'])}\n"
+                        f"   Holdings: {'; '.join(it[2]['holdings'])}" + (f"\n   From the judgment: {it[3]}" if len(it) > 3 and it[3] else "")
+                        for i, it in enumerate(items, 1))
+    pspec = planner if isinstance(planner, dict) else {"model": planner}
     r = client.complete([{"role": "system", "content": client.load_prompt(plan_prompt)},
                          {"role": "user", "content": head + f"\n\n## PRECEDENTS\n\n{plist}"}],
-                        model=WRITER, json_schema=Plan, prompt_id=plan_prompt, max_tokens=3000)
+                        model=pspec["model"], json_schema=Plan, prompt_id=plan_prompt,
+                        max_tokens=pspec.get("max_tokens", 3000), deadline_s=pspec.get("deadline_s"))
     if not r.ok or r.parsed is None:
         return {"status": "plan_failed"}
     clock["plan"] = time.time() - t0
@@ -233,7 +239,7 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
     clock["verify"] = time.time() - t0
 
     # verified authorities, one per (proposition, doc); a doc may serve two propositions
-    title = {d: t for d, t, _ in items}
+    title = {it[0]: it[1] for it in items}
     auth, props_out = [], []
     for pi, pr in enumerate(r.parsed.propositions):
         ok = [ch for ch in checks if ch["prop"] == pi and ch["certified"] in ACCEPT]
@@ -262,7 +268,8 @@ def plan_verify_write(head: str, items: list[tuple[str, str, dict]], verify, pro
         w = client.complete([{"role": "system", "content": client.load_prompt(spec["prompt"])},
                              {"role": "user", "content": body}],
                             model=spec["model"], json_schema=BriefV3, prompt_id=spec["prompt"],
-                            max_tokens=spec.get("max_tokens", 3000), deadline_s=spec.get("deadline_s"))
+                            max_tokens=spec.get("max_tokens", 3000), deadline_s=spec.get("deadline_s"),
+                            attempts=spec.get("attempts"))
         if w.ok and w.parsed is not None:
             used = f"{spec['model']} + {spec['prompt']}"
         else:

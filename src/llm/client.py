@@ -246,11 +246,14 @@ def complete(messages: Sequence[dict],
              seed: int | None = 0,
              use_cache: bool = True,
              deadline_s: float | None = None,
+             attempts: int | None = None,
              _retry_note: str | None = None) -> LLMResult:
     """One chat completion, cached and retried.
 
     `deadline_s` raises this call's limits (the httpx read timeout and the wall-clock deadline) above
-    the global ones, for a reasoning model that thinks for minutes before its first byte.
+    the global ones, for a reasoning model that thinks for minutes before its first byte. `attempts`
+    lowers the retry count for such a call when the caller has a fallback: four attempts at a 25-minute
+    deadline is over an hour and a half of waiting on an endpoint that is down.
 
     `json_schema` is a Pydantic model. When given, the reply is parsed and validated; on a
     validation failure we retry ONCE with the error appended to the conversation (§3.2),
@@ -278,12 +281,14 @@ def complete(messages: Sequence[dict],
                 if res.parsed is None and _retry_note is None:
                     return complete(messages, model=model, temperature=temperature, max_tokens=max_tokens,
                                     json_schema=json_schema, prompt_id=prompt_id, seed=seed,
-                                    use_cache=use_cache, deadline_s=deadline_s, _retry_note=RETRY_NOTE)
+                                    use_cache=use_cache, deadline_s=deadline_s, attempts=attempts,
+                                    _retry_note=RETRY_NOTE)
             return res
 
     client = _get_client()
     last_err = None
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    n_attempts = attempts or MAX_ATTEMPTS
+    for attempt in range(1, n_attempts + 1):
         t0 = time.time()
         try:
             kwargs = dict(model=model, messages=msgs, temperature=temperature,
@@ -318,17 +323,17 @@ def complete(messages: Sequence[dict],
                     return complete(messages, model=model, temperature=temperature,
                                     max_tokens=max_tokens, json_schema=json_schema,
                                     prompt_id=prompt_id, seed=seed, use_cache=use_cache,
-                                    deadline_s=deadline_s, _retry_note=RETRY_NOTE)
+                                    deadline_s=deadline_s, attempts=attempts, _retry_note=RETRY_NOTE)
             return res
 
         except Exception as e:                                  # noqa: BLE001
             last_err = f"{type(e).__name__}: {e}"
-            if attempt < MAX_ATTEMPTS:
+            if attempt < n_attempts:
                 time.sleep(BACKOFF_BASE_S * attempt ** 2)      # quadratic backoff
 
     _counters["dropped"] += 1
     _log({"kind": "chat", "model": model, "prompt_id": prompt_id, "ok": False,
-          "error": last_err, "attempts": MAX_ATTEMPTS})
+          "error": last_err, "attempts": n_attempts})
     return LLMResult(text="", ok=False, error=last_err, model=model, attempts=MAX_ATTEMPTS)
 
 

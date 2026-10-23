@@ -77,3 +77,21 @@ def test_display_cited_deduplicates():
     got = gb.display_cited([("d1", "h", {"quote": "q"}), ("d1", "h", {"quote": "q"}), ("d2", "h", {"quote": "q"})],
                            lambda d, h, c: calls.append(d) or {"quotes": [d]})
     assert sorted(calls) == ["d1", "d2"] and got[("d2", "h")]["quotes"] == ["d2"]
+
+
+def test_writer_falls_back_and_records_who_wrote(monkeypatch):
+    plan = gb.Plan(propositions=[gb.Prop(proposition="p", candidates=[gb.Cand(id="P1", holding="h1")])])
+    brief = gb.BriefV3(issues=[gb.IssueV3(issue="i", client_argument="c", opponent_argument="o", precedents=[{"id": "A1"}])])
+    seen = []
+
+    def complete(messages, model=None, json_schema=None, prompt_id=None, max_tokens=None, attempts=None, **kw):
+        seen.append((model, prompt_id, attempts))
+        if json_schema is gb.Plan:
+            return SimpleNamespace(ok=True, parsed=plan)
+        return SimpleNamespace(ok=model != "slow", parsed=None if model == "slow" else brief)
+    monkeypatch.setattr(gb.client, "complete", complete)
+    monkeypatch.setattr(gb.client, "load_prompt", lambda pid: "")
+    spec = {"model": "slow", "prompt": "brief.v6", "attempts": 2, "fallback": {"model": "fast", "prompt": "brief.v6"}}
+    r = gb.plan_verify_write("head", ITEMS[:1], _verify, writer=spec)
+    assert r["status"] == "ok" and r["brief"]["written_by"] == "fast + brief.v6"
+    assert ("slow", "brief.v6", 2) in seen and ("fast", "brief.v6", None) in seen
