@@ -1,0 +1,213 @@
+{
+ "n_cases": 24,
+ "product": "deep-read ranking + deepseek planner + gemma4 brief.v5 writer (planner_quality arm)",
+ "baseline_prompt": "brief_closed.v2 (story + issue memo, cite from own knowledge)",
+ "judge": "glm-5-3, both orders",
+ "systems": {
+  "product": {
+   "briefs": "24/24",
+   "citations": 233,
+   "citations_per_brief": 9.71,
+   "exists": 1.0,
+   "not_found": 0.0,
+   "verified_holds": 1.0,
+   "status": {
+    "exists": 233
+   },
+   "verdicts_on_existing": {
+    "SUPPORTED": 224,
+    "PARTIAL": 9
+   },
+   "useful_share_of_rated": 0.893,
+   "onpoint_share_of_rated": 0.442,
+   "court_cited_recall": 0.11
+  },
+  "qwen3-235b-a22b-instruct-2507": {
+   "briefs": "24/24",
+   "citations": 190,
+   "citations_per_brief": 7.92,
+   "exists": 0.579,
+   "not_found": 0.421,
+   "verified_holds": 0.047,
+   "status": {
+    "not_found": 80,
+    "ambiguous": 83,
+    "exists": 27
+   },
+   "verdicts_on_existing": {
+    "None": 83,
+    "NOT_SUPPORTED": 17,
+    "PARTIAL": 2,
+    "SUPPORTED": 7,
+    "quote_failed": 1
+   },
+   "useful_share_of_rated": 0.333,
+   "onpoint_share_of_rated": 0.0,
+   "court_cited_recall": 0.01,
+   "vs_product_unaided": {
+    "product_wins": 23,
+    "baseline_wins": 0,
+    "ties": 1,
+    "faith_product": 8.0,
+    "faith_baseline": 138.0
+   },
+   "vs_product_tagged": {
+    "product_wins": 24,
+    "baseline_wins": 0,
+    "ties": 0,
+    "faith_product": 2.0,
+    "faith_baseline": 135.0
+   }
+  },
+  "gemma4-31b-it": {
+   "briefs": "24/24",
+   "citations": 86,
+   "citations_per_brief": 3.58,
+   "exists": 0.849,
+   "not_found": 0.151,
+   "verified_holds": 0.326,
+   "status": {
+    "ambiguous": 36,
+    "exists": 37,
+    "not_found": 13
+   },
+   "verdicts_on_existing": {
+    "None": 36,
+    "unparsed": 1,
+    "SUPPORTED": 23,
+    "NOT_SUPPORTED": 7,
+    "PARTIAL": 5,
+    "quote_failed": 1
+   },
+   "useful_share_of_rated": 0.676,
+   "onpoint_share_of_rated": 0.189,
+   "court_cited_recall": 0.005,
+   "vs_product_unaided": {
+    "product_wins": 16,
+    "baseline_wins": 1,
+    "ties": 7,
+    "faith_product": 8.5,
+    "faith_baseline": 37.5
+   },
+   "vs_product_tagged": {
+    "product_wins": 20,
+    "baseline_wins": 0,
+    "ties": 4,
+    "faith_product": 6.0,
+    "faith_baseline": 41.0
+   }
+  },
+  "gpt-oss-120b": {
+   "briefs": "24/24",
+   "citations": 183,
+   "citations_per_brief": 7.62,
+   "exists": 0.541,
+   "not_found": 0.459,
+   "verified_holds": 0.011,
+   "status": {
+    "ambiguous": 89,
+    "not_found": 84,
+    "exists": 10
+   },
+   "verdicts_on_existing": {
+    "None": 89,
+    "NOT_SUPPORTED": 7,
+    "SUPPORTED": 2,
+    "UNCLEAR": 1
+   },
+   "useful_share_of_rated": 0.4,
+   "onpoint_share_of_rated": 0.2,
+   "court_cited_recall": 0.0,
+   "vs_product_unaided": {
+    "product_wins": 24,
+    "baseline_wins": 0,
+    "ties": 0,
+    "faith_product": 3.0,
+    "faith_baseline": 151.0
+   },
+   "vs_product_tagged": {
+    "product_wins": 24,
+    "baseline_wins": 0,
+    "ties": 0,
+    "faith_product": 4.0,
+    "faith_baseline": 132.0
+   }
+  },
+  "qwen35-397b-a17b": {
+   "briefs": "24/24",
+   "citations": 98,
+   "citations_per_brief": 4.08,
+   "exists": 0.847,
+   "not_found": 0.153,
+   "verified_holds": 0.296,
+   "status": {
+    "ambiguous": 33,
+    "exists": 50,
+    "not_found": 15
+   },
+   "verdicts_on_existing": {
+    "None": 33,
+    "NOT_SUPPORTED": 20,
+    "SUPPORTED": 23,
+    "PARTIAL": 6,
+    "quote_failed": 1
+   },
+   "useful_share_of_rated": 0.42,
+   "onpoint_share_of_rated": 0.18,
+   "court_cited_recall": 0.01,
+   "vs_product_unaided": {
+    "product_wins": 19,
+    "baseline_wins": 3,
+    "ties": 2,
+    "faith_product": 10.5,
+    "faith_baseline": 39.5
+   },
+   "vs_product_tagged": {
+    "product_wins": 22,
+    "baseline_wins": 0,
+    "ties": 2,
+    "faith_product": 2.5,
+    "faith_baseline": 45.0
+   }
+  },
+  "deepseek-v4-1-flash": {
+   "briefs": "20/24",
+   "citations": 233,
+   "citations_per_brief": 11.65,
+   "exists": 0.867,
+   "not_found": 0.133,
+   "verified_holds": 0.451,
+   "status": {
+    "not_found": 31,
+    "ambiguous": 63,
+    "exists": 139
+   },
+   "verdicts_on_existing": {
+    "None": 63,
+    "NOT_SUPPORTED": 22,
+    "SUPPORTED": 76,
+    "PARTIAL": 29,
+    "unparsed": 4,
+    "UNCLEAR": 5,
+    "quote_failed": 3
+   },
+   "useful_share_of_rated": 0.669,
+   "onpoint_share_of_rated": 0.223,
+   "court_cited_recall": 0.046,
+   "vs_product_unaided": {
+    "product_wins": 0,
+    "baseline_wins": 17,
+    "ties": 3,
+    "faith_product": 32.5,
+    "faith_baseline": 5.5
+   },
+   "vs_product_tagged": {
+    "product_wins": 13,
+    "baseline_wins": 5,
+    "ties": 2,
+    "faith_product": 13.0,
+    "faith_baseline": 53.0
+   }
+  }
+ }
+}

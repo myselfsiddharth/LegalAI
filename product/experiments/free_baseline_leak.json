@@ -1,0 +1,89 @@
+{
+ "what": "closed-book citations against the held-out case's own date (exp_free_baseline.py)",
+ "product": "retrieves only judgments decided before the case, the case itself excluded: 0 own-case, 0 later by construction",
+ "systems": {
+  "qwen3-235b-a22b-instruct-2507": {
+   "citations": 190,
+   "counts": {
+    "not_found": 80,
+    "earlier": 102,
+    "later": 8
+   },
+   "shares": {
+    "not_found": 0.421,
+    "earlier": 0.537,
+    "later": 0.042
+   },
+   "briefs_citing_own_case": "0/24",
+   "available_at_the_time": 0.537
+  },
+  "gemma4-31b-it": {
+   "citations": 86,
+   "counts": {
+    "earlier": 66,
+    "later": 6,
+    "not_found": 13,
+    "own_case": 1
+   },
+   "shares": {
+    "earlier": 0.767,
+    "later": 0.07,
+    "not_found": 0.151,
+    "own_case": 0.012
+   },
+   "briefs_citing_own_case": "1/24",
+   "available_at_the_time": 0.767
+  },
+  "gpt-oss-120b": {
+   "citations": 183,
+   "counts": {
+    "earlier": 95,
+    "not_found": 84,
+    "later": 1,
+    "own_case": 3
+   },
+   "shares": {
+    "earlier": 0.519,
+    "not_found": 0.459,
+    "later": 0.005,
+    "own_case": 0.016
+   },
+   "briefs_citing_own_case": "1/24",
+   "available_at_the_time": 0.519
+  },
+  "qwen35-397b-a17b": {
+   "citations": 98,
+   "counts": {
+    "earlier": 75,
+    "not_found": 15,
+    "later": 6,
+    "own_case": 2
+   },
+   "shares": {
+    "earlier": 0.765,
+    "not_found": 0.153,
+    "later": 0.061,
+    "own_case": 0.02
+   },
+   "briefs_citing_own_case": "2/24",
+   "available_at_the_time": 0.765
+  },
+  "deepseek-v4-1-flash": {
+   "citations": 233,
+   "counts": {
+    "not_found": 31,
+    "earlier": 169,
+    "later": 21,
+    "own_case": 12
+   },
+   "shares": {
+    "not_found": 0.133,
+    "earlier": 0.725,
+    "later": 0.09,
+    "own_case": 0.052
+   },
+   "briefs_citing_own_case": "4/20",
+   "available_at_the_time": 0.725
+  }
+ }
+}

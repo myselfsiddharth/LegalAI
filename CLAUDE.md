@@ -87,6 +87,8 @@ case names; leakage-gated) -- never on judgment text, which no real user has:
 | live end to end, everything on (2 stories, caches bypassed) | brief complete / checks | 911 s and 704 s; 4/4 memo issues; every citation, fact, provision passes; quotes done during the write |
 | planner chosen on quality (24 cases, writer fixed, briefs vs qwen3-235b + prop_plan.v1) | W/L/T, errors | **deepseek + prop_plan.v1: 15/2/7, 5 vs 8.5 errors -- live planner since 10-23** (qwen3-235b fallback); on-point/useful authorities per brief within noise; prop_plan.v3 (judgment passages) no better |
 | live end to end during the deepseek outage (1 story, 10-23) | who wrote it / time | deepseek planned; deepseek writer timed out twice (25 min each) -> gemma4 fallback wrote it; 58 min; all checks pass |
+| vs free general models answering from memory (24 cases; brief_compare.v1, glm-5-3) | citations exist / hold; pairwise | product 1.00 / 1.00; gpt-oss, qwen3-235b, gemma4, qwen35-397b: 54-85% exist, 1-33% hold, product wins 16-24 of 24 even unaided. deepseek-from-memory: 87% / 45%; vs product's deepseek-writer briefs level unaided (3-5-12), **product 19-0 time-fair and checked** |
+| leakage in that comparison | closed-book citations unavailable at the time | deepseek cites the client's own case in 4/20 briefs; 14% of its citations are the case itself or later -- the stories retell decided cases |
 
 Sol (ASU HPC) is set up: `ssh sol` (user smehta74; needs ASU VPN + Duo, ControlMaster keeps one login
 8h), env `lexgraph-ce` (torch 2.4.1+cu121, transformers pinned 4.46.3 -- conda picked a CPU torch and

@@ -2492,6 +2492,98 @@ better ranker. A first run before the control existed (one seed, slightly more t
 \code{ControlMaster} so one login serves eight hours of commands), the \code{lexgraph-ce} environment
 and the job script. Two environment defects are in §\ref{sec:engineering}.
 
+\subsection{Against free general-purpose models (2026-10-23)}\label{sec:freebaseline}
+
+\begin{sloppypar}
+Every quality figure above compares the product with its own earlier versions or with the court's own
+citations. None says how it compares with a tool a lawyer could use instead. This is the first external
+comparison. The strongest general models served free on Voyager were each given the client's story and
+issue memo and asked for a research brief citing Supreme Court precedents from their own knowledge
+(\code{brief\_closed.v2}), the way a lawyer uses a chatbot. They ran on the 24 cases of
+§\ref{sec:planner}. The product's side was the live pipeline during the deepseek writer outage (deep
+read, deepseek planner, gemma4 writer), a conservative choice. \code{product/exp\_free\_baseline.py}
+checks every citation mechanically: does a Supreme Court judgment of that name exist (all 26,638), and
+does verifier v2, reading its text, certify the rule it is cited for. It rates usefulness with the
+judge of §\ref{sec:deepread} and judges each brief against the product's (\code{brief\_compare.v1},
+glm-5-3, both orders) twice: unaided, and with each citation tagged with what the check found.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{system} & \textbf{cites} & \textbf{exist} & \textbf{hold} & \textbf{useful} & \textbf{vs product, unaided} & \textbf{tagged} \\
+\midrule
+\textbf{product} & 9.7 & \textbf{1.00} & \textbf{1.00} & \textbf{0.89} & --- & --- \\
+gpt-oss-120b & 7.6 & 0.54 & 0.01 & 0.40 & 24 / 0 / 0 & 24 / 0 / 0 \\
+qwen3-235b & 7.9 & 0.58 & 0.05 & 0.33 & 23 / 0 / 1 & 24 / 0 / 0 \\
+gemma4-31b & 3.6 & 0.85 & 0.33 & 0.68 & 16 / 1 / 7 & 20 / 0 / 4 \\
+qwen35-397b & 4.1 & 0.85 & 0.30 & 0.42 & 19 / 3 / 2 & 22 / 0 / 2 \\
+deepseek-v4-1-flash (20) & 11.7 & 0.87 & 0.45 & 0.67 & 0 / 17 / 3 & 13 / 5 / 2 \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Citations per brief; share that exist (a name matching several judgments counts as
+existing, holding unchecked); share certified to hold what they are cited for; share of rated cited
+judgments judged useful; product wins / baseline wins / ties. Court-cited recall: product 0.11, the
+baselines 0.00--0.05. \code{product/experiments/free\_baseline.json}; every citation's check and tag in
+\code{product/data/free\_baseline\_runs.jsonl}. AI judge.}
+\end{center}
+
+\begin{sloppypar}
+\paragraph{The test stories leak into a model's memory} Asked why deepseek-from-memory won the unaided
+comparison, the judge's reasons named the client's own case more than once: ``Sesh Nath Singh v.
+Baidyabati Sheoraphuli Co-operative Bank, (2021) 7 SCC 313, which on these very facts\ldots'', ``BALCO
+Employees' Union, which upheld this very disinvestment'', ``Pratap Singh v. Sarojini Devi, the decision on
+these very Nabha facts''. The stories retell real decided cases. A model answering from memory can
+recognise the story and cite the decision, which a lawyer with a new dispute would not have. The product
+retrieves only earlier judgments, the case itself excluded. \code{product/exp\_free\_baseline\_leak.py}
+classifies every closed-book citation against the held-out case's date. deepseek cites the client's own
+case in 4 of its 20 briefs, and 14\% of its citations were not available when the dispute arose (5\% the
+case itself, 9\% later decisions). The other models do it less (0--2 briefs each).
+\code{product/experiments/free\_baseline\_leak.json}. The project's first finding, leakage, reappears
+in the evaluation of a chatbot.
+\end{sloppypar}
+
+\begin{sloppypar}
+\paragraph{A time-fair re-judging} \code{product/exp\_free\_baseline\_fair.py} tags those 33 citations
+``not available when this dispute arose''. It also adds the product's normal configuration: the deepseek
++ \code{brief.v5} briefs of §\ref{sec:writerq}, with the qwen3-235b planner and card-rerank top 12.
+\end{sloppypar}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{product vs deepseek-v4-1-flash from memory} & \textbf{unaided} & \textbf{time-fair tags} \\
+\midrule
+product, gemma4 writer (outage fallback) & 0 / 17 / 3 & 13 / 2 / 5 \\
+\textbf{product, deepseek writer} & 3 / 5 / 12 & \textbf{19 / 0 / 1} \\
+\bottomrule
+\end{tabular}}
+\captionof{table}{Product wins / baseline wins / ties, 20 cases. \code{product/experiments/free\_baseline\_fair.json}.}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Against four of the five free models the product wins decisively}, even judged unaided.
+Those models invent 15--46\% of their citations, and most of the rest do not hold what they are cited
+for.
+\item \textbf{deepseek answering from memory is the real competitor.} In its normal configuration the
+product is about level with it when the judge cannot check citations (3--5, 12 ties). It wins 19 of 20
+when the citations are checked and limited to what a lawyer could have had. That second condition is how
+a lawyer works: 13\% of deepseek's citations do not exist, 16\% of those that do exist and could be
+checked do not hold what they are cited for, and 14\% could not have been cited at the time. Every product
+citation exists and holds.
+\item \textbf{What the remaining unaided losses point to.} The judge credits deepseek with strong
+mainstream authority outside property law (arbitration, civil procedure), and the product cannot
+retrieve it: its pool is the 6,911 land judgments, though all 26,638 are on disk. An earlier test of
+the whole pool (§\ref{sec:product-neg}) made 28\% more of the court's citations reachable without
+moving court-cited R@10. That metric is now known to understate the product, and there was no reading
+stage then. The whole pool is worth testing again under the usefulness measure.
+\item \textbf{Caveats.} The judges are AI; 24 cases (20 for deepseek); the free models were prompted
+once, as a lawyer would, not tuned. Commercial legal tools were not compared: that needs the user's
+accounts, and none was used.
+\end{itemize}
+
 \subsection{Limits}
 
 No lawyer has evaluated any output: every quality figure is either overlap with the court's own list or
@@ -2877,6 +2969,11 @@ signal.''
  & \textbf{Not measured to.} \code{prop\_plan.v3} (card + deep-read reason + passages) is no better than
    the card-only \code{v1} for qwen3-235b (5--7) or deepseek (13--1 against 15--2). A better planner model
    is what helped: deepseek's plans beat qwen3-235b's 15--2 (§\ref{sec:planner}). \\
+\addlinespace
+``A general model answering from memory loses to the product.''
+ & \textbf{Four of five do, decisively; deepseek-v4-1-flash only with citations checked.} Unaided it is
+   level with the product (3--5, 12 ties); time-fair and checked, the product wins 19--0. Part of its
+   unaided strength is leakage: it cites the client's own case in 4 of 20 briefs (§\ref{sec:freebaseline}). \\
 \bottomrule
 \end{longtable}
 }
@@ -3008,6 +3105,7 @@ python -m product.exp\_recall\_ceiling; python -m product.exp\_rerank\_depth\\
 python -m product.exp\_deep\_read; python -m product.exp\_usefulness --deep-read deep\_read\_qwen3-235b-a22b-instruct-2507\_p200\_c3\_all [--card-only]\\
 VOYAGER\_NO\_CACHE=1 VOYAGER\_TIMEOUT\_S=600 VOYAGER\_DEADLINE\_S=900 python -m product.exp\_writer\_quality; python -m product.exp\_writer\_retry; python -m product.exp\_writer\_h2h\\
 VOYAGER\_TIMEOUT\_S=900 VOYAGER\_DEADLINE\_S=1500 python -m product.exp\_planner\_quality\\
+VOYAGER\_TIMEOUT\_S=900 VOYAGER\_DEADLINE\_S=1500 python -m product.exp\_free\_baseline; python -m product.exp\_free\_baseline\_leak; python -m product.exp\_free\_baseline\_fair\\
 python -m sol.build\_pairs\\
 sbatch sol/job.slurm; sbatch --export=ALL,TRAIN=all sol/job.slurm \quad\textit{(on Sol; sol/README.md)}
 \end{quote}

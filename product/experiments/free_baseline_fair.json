@@ -1,0 +1,33 @@
+{
+ "baseline": "deepseek-v4-1-flash closed-book (brief_closed.v2)",
+ "judge": "glm-5-3, both orders",
+ "products": {
+  "product (gemma writer)": {
+   "pairs": 20,
+   "unaided": {
+    "product": 0,
+    "baseline": 17,
+    "tie": 3
+   },
+   "time_fair_tagged": {
+    "product": 13,
+    "baseline": 2,
+    "tie": 5
+   }
+  },
+  "product (deepseek writer)": {
+   "pairs": 20,
+   "unaided": {
+    "product": 3,
+    "baseline": 5,
+    "tie": 12
+   },
+   "time_fair_tagged": {
+    "product": 19,
+    "baseline": 0,
+    "tie": 1
+   }
+  }
+ },
+ "unavailable_citations_tagged": 33
+}
