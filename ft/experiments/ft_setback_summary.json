@@ -1,0 +1,129 @@
+{
+ "model": "law-ai/InLegalBERT",
+ "split": "forum_heldout",
+ "n_test_common": 842,
+ "window_words": 512,
+ "bootstrap": 2000,
+ "note": "masked = mean of saved facts-only seeds; each sb_offK = 512-word window ending K words before the deletion boundary (sb_off512 is w1)",
+ "results": {
+  "masked": {
+   "auroc": 0.6954,
+   "seeds": [
+    "1",
+    "2",
+    "573"
+   ]
+  },
+  "sb_off0": {
+   "auroc": 0.922,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off128": {
+   "auroc": 0.7337,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off256": {
+   "auroc": 0.7219,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off512": {
+   "auroc": 0.6847,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  }
+ },
+ "paired": {
+  "sb_off0 - masked": {
+   "diff": 0.2266,
+   "ci95": [
+    0.1904,
+    0.2629
+   ],
+   "ci90": [
+    0.197,
+    0.2575
+   ]
+  },
+  "sb_off128 - masked": {
+   "diff": 0.0383,
+   "ci95": [
+    0.0033,
+    0.0742
+   ],
+   "ci90": [
+    0.0098,
+    0.0678
+   ]
+  },
+  "sb_off256 - masked": {
+   "diff": 0.0264,
+   "ci95": [
+    -0.0081,
+    0.0615
+   ],
+   "ci90": [
+    -0.0024,
+    0.0564
+   ]
+  },
+  "sb_off512 - masked": {
+   "diff": -0.0107,
+   "ci95": [
+    -0.043,
+    0.024
+   ],
+   "ci90": [
+    -0.0385,
+    0.0178
+   ]
+  },
+  "sb_off0 - sb_off128": {
+   "diff": 0.1883,
+   "ci95": [
+    0.1585,
+    0.2186
+   ],
+   "ci90": [
+    0.1624,
+    0.2138
+   ]
+  },
+  "sb_off0 - sb_off256": {
+   "diff": 0.2001,
+   "ci95": [
+    0.1683,
+    0.2324
+   ],
+   "ci90": [
+    0.1738,
+    0.2268
+   ]
+  },
+  "sb_off0 - sb_off512": {
+   "diff": 0.2373,
+   "ci95": [
+    0.2021,
+    0.2725
+   ],
+   "ci90": [
+    0.2076,
+    0.2668
+   ]
+  }
+ }
+}

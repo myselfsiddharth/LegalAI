@@ -1,0 +1,117 @@
+{
+ "corpus_pdfs": 26688,
+ "land_cases": 6954,
+ "land_labels": {
+  "outcome": {
+   "LOSE": 2964,
+   "WIN": 2365,
+   "PARTIAL": 624,
+   "UNRESOLVED": 562,
+   "UNKNOWN": 289,
+   "REMAND": 116,
+   "OTHER": 34
+  },
+  "source": {
+   "both": 3755,
+   "llm": 2032,
+   "conflict": 562,
+   "rules": 316,
+   "none": 289
+  },
+  "both_labellers_decided": 4317,
+  "both_agree": 3755,
+  "win_lose": 5329,
+  "win_lose_by_source": {
+   "both": 3432,
+   "llm": 1659,
+   "rules": 238
+  },
+  "llm_quote_grounded_among_win_lose": 5091
+ },
+ "splits": {
+  "forum_heldout": {
+   "hash": "6e346dd75b7e7d84",
+   "train": {
+    "n_win_lose": 3350,
+    "win_share": 0.4418,
+    "label_source": {
+     "both": 2155,
+     "llm": 1040,
+     "rules": 155
+    }
+   },
+   "dev": {
+    "n_win_lose": 455,
+    "win_share": 0.4264,
+    "label_source": {
+     "both": 279,
+     "llm": 152,
+     "rules": 24
+    }
+   },
+   "test": {
+    "n_win_lose": 902,
+    "win_share": 0.4723,
+    "label_source": {
+     "both": 595,
+     "llm": 271,
+     "rules": 36
+    }
+   },
+   "train_test_overlap": 0
+  },
+  "temporal_2004_2013": {
+   "hash": "43d9d645667ad3a5",
+   "train": {
+    "n_win_lose": 3446,
+    "win_share": 0.3923,
+    "label_source": {
+     "both": 2215,
+     "llm": 1091,
+     "rules": 140
+    }
+   },
+   "dev": {
+    "n_win_lose": 480,
+    "win_share": 0.5312,
+    "label_source": {
+     "both": 314,
+     "llm": 148,
+     "rules": 18
+    }
+   },
+   "test": {
+    "n_win_lose": 768,
+    "win_share": 0.638,
+    "label_source": {
+     "both": 490,
+     "llm": 223,
+     "rules": 55
+    }
+   },
+   "train_test_overlap": 0
+  }
+ },
+ "corpus_wide_rule_labels": {
+  "win_lose": 14168,
+  "label": {
+   "0": 7614,
+   "1": 6554
+  }
+ },
+ "v2_boundary_source_land": {
+  "operative": 6150,
+  "region_fallback": 804
+ },
+ "operative_sentence_in_final_512_words_forum_test": {
+  "n": 902,
+  "v1": {
+   "cases": 424,
+   "rate": 0.4701
+  },
+  "v2": {
+   "cases": 14,
+   "rate": 0.0155
+  }
+ }
+}

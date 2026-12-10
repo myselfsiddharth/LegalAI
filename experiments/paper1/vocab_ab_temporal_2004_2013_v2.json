@@ -1,0 +1,66 @@
+{
+ "split": "temporal_2004_2013",
+ "n_train": 3367,
+ "n_test": 764,
+ "induced_vocab_file": "induced_facts_temporal_2004_2013.jsonl",
+ "text": {
+  "auroc": 0.5458,
+  "features": 44187
+ },
+ "induced": {
+  "auroc": 0.5327,
+  "features": 328
+ },
+ "ontology": {
+  "auroc": 0.4924,
+  "features": 2009
+ },
+ "paired": {
+  "text - induced": {
+   "diff": 0.0131,
+   "ci95": [
+    -0.0353,
+    0.0648
+   ],
+   "p_le_0": 0.2985,
+   "ci90": [
+    -0.0277,
+    0.0557
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0557
+  },
+  "text - ontology": {
+   "diff": 0.0534,
+   "ci95": [
+    -0.0002,
+    0.11
+   ],
+   "p_le_0": 0.026,
+   "ci90": [
+    0.0083,
+    0.1012
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1012
+  },
+  "induced - ontology": {
+   "diff": 0.0403,
+   "ci95": [
+    -0.014,
+    0.092
+   ],
+   "p_le_0": 0.0695,
+   "ci90": [
+    -0.0057,
+    0.0844
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0844
+  }
+ },
+ "verdict": "the ONTOLOGY vocabulary is the problem -- induce it instead"
+}

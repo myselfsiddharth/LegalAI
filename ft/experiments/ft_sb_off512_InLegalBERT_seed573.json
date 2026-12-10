@@ -1,0 +1,34 @@
+{
+ "arm": "sb_off512",
+ "model": "law-ai/InLegalBERT",
+ "seed": 573,
+ "offset_words": 512,
+ "window_words": 512,
+ "epochs": 3,
+ "device": "cuda",
+ "case_rule": "src/eval/leakage_setback.py ok()",
+ "dev_best": {
+  "chunk": {
+   "auroc": 0.6113871560520334,
+   "acc": 0.5709046454767727
+  },
+  "case": {
+   "auroc": 0.6226123120073505,
+   "acc": 0.5819070904645477,
+   "macro_f1": 0.580462493626466,
+   "n_cases": 409
+  }
+ },
+ "test": {
+  "chunk": {
+   "auroc": 0.6618555506573074,
+   "acc": 0.6255192878338279
+  },
+  "case": {
+   "auroc": 0.6807008013038164,
+   "acc": 0.6353919239904988,
+   "macro_f1": 0.6351196651774687,
+   "n_cases": 842
+  }
+ }
+}

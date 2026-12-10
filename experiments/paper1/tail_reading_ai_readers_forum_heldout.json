@@ -1,0 +1,242 @@
+{
+ "WARNING": "AI ANNOTATION. The readers are LLMs, not people. Never report as human.",
+ "split": "forum_heldout",
+ "n_cases": 150,
+ "passage_words": 128,
+ "positions": {
+  "tail": "final 128 words before the deletion boundary",
+  "control": "128 words ending 512 words before the boundary"
+ },
+ "prompt_id": "tail_reading.v1",
+ "readers": [
+  "ai_reader:qwen3-235b-a22b",
+  "ai_reader:gemma4-31b-it"
+ ],
+ "blinding": "one passage per call; no position, label or case context; shuffled order",
+ "reader_agreement_reveals": {
+  "agreement": 0.8933,
+  "n": 300
+ },
+ "summary": {
+  "ai_reader:qwen3-235b-a22b": {
+   "tail": {
+    "n": 150,
+    "dropped": 0,
+    "schema_fail": 0,
+    "answered": 150,
+    "states": 103,
+    "signals": 9,
+    "reveal_rate": 0.7467,
+    "reveal_quote_grounded": 108,
+    "reveal_without_lexical_cue": 57,
+    "calls_made": 112,
+    "call_accuracy": 0.9196,
+    "accuracy_when_revealed": 0.9196,
+    "correct_over_all_answered": 0.6867
+   },
+   "control": {
+    "n": 150,
+    "dropped": 0,
+    "schema_fail": 0,
+    "answered": 150,
+    "states": 2,
+    "signals": 14,
+    "reveal_rate": 0.1067,
+    "reveal_quote_grounded": 16,
+    "reveal_without_lexical_cue": 14,
+    "calls_made": 16,
+    "call_accuracy": 0.625,
+    "accuracy_when_revealed": 0.625,
+    "correct_over_all_answered": 0.0667
+   },
+   "tail_minus_control_reveal_rate": {
+    "diff": 0.64,
+    "n_cases": 150,
+    "ci95": [
+     0.5667,
+     0.7133
+    ]
+   }
+  },
+  "ai_reader:gemma4-31b-it": {
+   "tail": {
+    "n": 150,
+    "dropped": 0,
+    "schema_fail": 0,
+    "answered": 150,
+    "states": 101,
+    "signals": 19,
+    "reveal_rate": 0.8,
+    "reveal_quote_grounded": 117,
+    "reveal_without_lexical_cue": 65,
+    "calls_made": 120,
+    "call_accuracy": 0.8833,
+    "accuracy_when_revealed": 0.8833,
+    "correct_over_all_answered": 0.7067
+   },
+   "control": {
+    "n": 150,
+    "dropped": 0,
+    "schema_fail": 0,
+    "answered": 150,
+    "states": 9,
+    "signals": 23,
+    "reveal_rate": 0.2133,
+    "reveal_quote_grounded": 32,
+    "reveal_without_lexical_cue": 28,
+    "calls_made": 32,
+    "call_accuracy": 0.6875,
+    "accuracy_when_revealed": 0.6875,
+    "correct_over_all_answered": 0.1467
+   },
+   "tail_minus_control_reveal_rate": {
+    "diff": 0.5867,
+    "n_cases": 150,
+    "ci95": [
+     0.5067,
+     0.6733
+    ]
+   }
+  }
+ },
+ "top_features": {
+  "masked": {
+   "towards_WIN": [
+    "the respondent",
+    "2017",
+    "2016",
+    "2013",
+    "2002",
+    "allowed",
+    "2015",
+    "impugned order",
+    "the order",
+    "deposited",
+    "order",
+    "2018",
+    "himachal",
+    "appeal allowed",
+    "himachal pradesh",
+    "karnataka",
+    "department",
+    "the civil",
+    "the high",
+    "the respondents"
+   ],
+   "towards_LOSE": [
+    "art",
+    "us",
+    "before us",
+    "1960",
+    "contention",
+    "scr",
+    "vs state",
+    "act of",
+    "bombay",
+    "the plaintiffs",
+    "plaintiffs",
+    "1962",
+    "act",
+    "1954",
+    "1971",
+    "1965",
+    "ss",
+    "the petitioner",
+    "1949",
+    "the petitioners"
+   ]
+  },
+  "w0": {
+   "towards_WIN": [
+    "allowed",
+    "set aside",
+    "aside",
+    "set",
+    "appeal allowed",
+    "is allowed",
+    "aside the",
+    "is set",
+    "respondent",
+    "aside and",
+    "the respondent",
+    "allow",
+    "the respondents",
+    "respondents",
+    "allowed the",
+    "allowed and",
+    "allow the",
+    "order",
+    "the high",
+    "restored"
+   ],
+   "towards_LOSE": [
+    "dismissed",
+    "appeal dismissed",
+    "dismissed with",
+    "is dismissed",
+    "fails and",
+    "accordingly dismissed",
+    "fails",
+    "with costs",
+    "contention",
+    "appeal fails",
+    "costs appeal",
+    "merit",
+    "art",
+    "are dismissed",
+    "urged",
+    "mr",
+    "fail and",
+    "rightly",
+    "merit in",
+    "appellants"
+   ]
+  },
+  "w1": {
+   "towards_WIN": [
+    "respondent",
+    "the respondent",
+    "the respondents",
+    "the high",
+    "order",
+    "respondents",
+    "opinion",
+    "court to",
+    "high court",
+    "error",
+    "high",
+    "settled",
+    "in law",
+    "court",
+    "hand",
+    "court has",
+    "plaintiff",
+    "scc",
+    "exercised",
+    "appellate court"
+   ],
+   "towards_LOSE": [
+    "contention",
+    "mr",
+    "before us",
+    "counsel",
+    "appellants",
+    "special",
+    "the appellants",
+    "tenants",
+    "us",
+    "argument",
+    "learned counsel",
+    "art",
+    "land",
+    "the contention",
+    "petitioners",
+    "land revenue",
+    "contended",
+    "the petitioners",
+    "the petitioner",
+    "petitioner"
+   ]
+  }
+ }
+}

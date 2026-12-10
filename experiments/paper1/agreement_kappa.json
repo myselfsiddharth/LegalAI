@@ -1,0 +1,20 @@
+{
+ "NOTE": "automatic annotators only: a rule parser vs an LLM, and two LLM readers",
+ "outcome_labellers_rules_vs_llm": {
+  "n": 4317,
+  "raw_agreement": 0.8698,
+  "kappa": 0.7867,
+  "categories": [
+   "LOSE",
+   "OTHER",
+   "PARTIAL",
+   "REMAND",
+   "WIN"
+  ]
+ },
+ "blind_readers_reveals_yes_no": {
+  "n": 300,
+  "raw_agreement": 0.8933,
+  "kappa": 0.7871
+ }
+}

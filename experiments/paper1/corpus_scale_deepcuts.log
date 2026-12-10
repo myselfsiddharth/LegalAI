@@ -1,0 +1,49 @@
+=== setback at corpus scale: every case type, split=temporal ===
+14,168 rules-labelled WIN/LOSE judgments built from 26,688 PDFs
+usable in all arms: 12,067
+train 8,267  test 2,288  test WIN 0.640
+
+  cue audit (corroboration only -- it did not replicate across the land corpus's splits):
+    masked         654/2288 = 0.286  <- BASE RATE
+    w0             695/2288 = 0.304  excess +0.018
+    w1             166/2288 = 0.073  excess -0.213
+    w2             171/2288 = 0.075  excess -0.211
+    w3             176/2288 = 0.077  excess -0.209
+
+  masked         acc=0.652  mF1=0.523  AUROC=0.628  (3,877 words)
+  w0             acc=0.696  mF1=0.658  AUROC=0.739  (512 words)
+  w1             acc=0.631  mF1=0.532  AUROC=0.606  (512 words)
+  w2             acc=0.629  mF1=0.536  AUROC=0.616  (512 words)
+  w3             acc=0.632  mF1=0.547  AUROC=0.603  (493 words)
+  w0_scrubbed    acc=0.676  mF1=0.615  AUROC=0.701  (502 words)
+  ildc_style     acc=0.671  mF1=0.545  AUROC=0.680  (7,432 words)
+  ildc_minus128  acc=0.658  mF1=0.522  AUROC=0.651  (7,304 words)
+  ildc_minus256  acc=0.655  mF1=0.511  AUROC=0.643  (7,176 words)
+  ildc_minus512  acc=0.655  mF1=0.526  AUROC=0.636  (6,920 words)
+
+  paired bootstrap:
+    w0 - masked                +0.1105  95% CI [+0.0845, +0.1350]  significant
+    w1 - masked                -0.0222  95% CI [-0.0448, +0.0012]
+    w2 - masked                -0.0126  95% CI [-0.0357, +0.0122]
+    w3 - masked                -0.0247  95% CI [-0.0486, -0.0009]
+    w0_scrubbed - masked       +0.0723  95% CI [+0.0475, +0.0962]  significant
+    w0 - w1                    +0.1327  95% CI [+0.1079, +0.1579]  significant
+    ildc_style - masked        +0.0526  95% CI [+0.0388, +0.0656]  significant
+    ildc_minus128 - masked     +0.0229  95% CI [+0.0103, +0.0348]  significant
+    ildc_minus256 - masked     +0.0154  95% CI [+0.0027, +0.0285]  significant
+    ildc_minus512 - masked     +0.0077  95% CI [-0.0043, +0.0200]
+    ildc_style - ildc_minus128 +0.0297  95% CI [+0.0246, +0.0348]  significant
+
+  contamination depth:
+    offset    0  AUROC=0.739  cue=0.304  vs masked +0.1105 [+0.0845, +0.1350]  significant
+    offset   32  AUROC=0.698  cue=0.249  vs masked +0.0695 [+0.0441, +0.0931]  significant
+    offset   64  AUROC=0.671  cue=0.175  vs masked +0.0426 [+0.0176, +0.0665]  significant
+    offset  128  AUROC=0.653  cue=0.121  vs masked +0.0246 [-0.0012, +0.0484]
+    offset  256  AUROC=0.644  cue=0.088  vs masked +0.0155 [-0.0091, +0.0403]
+    offset  512  AUROC=0.606  cue=0.073  vs masked -0.0222 [-0.0448, +0.0012]
+    -> advantage gone at 128 words   (land corpus: 128)
+
+  setback curve: w0=0.739  w1=0.606  w2=0.616  w3=0.603   (masked=0.628)
+  VERDICT: RESIDUAL LEAKAGE: the cliff reproduces at corpus scale across every case type
+
+-> /Users/sid/Desktop/Code/Study/573 Project/experiments/paper1/corpus_scale_setback_temporal_deepcuts.json

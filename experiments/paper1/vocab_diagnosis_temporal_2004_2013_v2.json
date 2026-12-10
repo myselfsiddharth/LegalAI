@@ -1,0 +1,37 @@
+{
+ "split": "temporal_2004_2013",
+ "n_mapped": 77616,
+ "n_new": 19007,
+ "arms": [
+  {
+   "name": "A. facts the vocabulary CAN name",
+   "n_train": 3357,
+   "n_test": 761,
+   "paired_diff_ci95": [
+    0.0239,
+    0.1309
+   ],
+   "p_no_cost": 0.003,
+   "text_auroc": 0.5667,
+   "atom_auroc": 0.4908,
+   "cost_of_naming": 0.0759,
+   "n_text_features": 38081,
+   "n_atom_features": 766
+  },
+  {
+   "name": "B. facts it CANNOT name (proposals as atoms)",
+   "n_train": 2595,
+   "n_test": 632,
+   "paired_diff_ci95": [
+    -0.049,
+    0.063
+   ],
+   "p_no_cost": 0.408,
+   "text_auroc": 0.4809,
+   "atom_auroc": 0.4749,
+   "cost_of_naming": 0.006,
+   "n_text_features": 12593,
+   "n_atom_features": 1249
+  }
+ ]
+}

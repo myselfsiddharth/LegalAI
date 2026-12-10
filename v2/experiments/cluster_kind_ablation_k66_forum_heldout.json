@@ -1,0 +1,87 @@
+{
+ "split": "forum_heldout",
+ "k": 66,
+ "temp": 0.25,
+ "n_train": 3288,
+ "n_test": 885,
+ "kind_labels_from": "named_clusters_k66_forum_heldout.json (qwen3-235b-a22b-instruct-2507, name_fact_cluster.v1)",
+ "refit_check": {
+  "full_auroc": 0.6319,
+  "saved": 0.6319,
+  "max_univariate_gap": 0.0
+ },
+ "bootstrap": 2000,
+ "results": {
+  "all": {
+   "n_clusters": 66,
+   "auroc": 0.6319
+  },
+  "legal_substance only": {
+   "n_clusters": 27,
+   "auroc": 0.6063
+  },
+  "procedural only": {
+   "n_clusters": 19,
+   "auroc": 0.609
+  },
+  "temporal_quantum only": {
+   "n_clusters": 18,
+   "auroc": 0.6044
+  },
+  "all minus procedural": {
+   "n_clusters": 47,
+   "auroc": 0.6223
+  }
+ },
+ "paired": {
+  "legal_substance only - all": {
+   "diff": -0.0256,
+   "ci95": [
+    -0.0506,
+    -0.0029
+   ]
+  },
+  "procedural only - all": {
+   "diff": -0.0229,
+   "ci95": [
+    -0.0457,
+    0.0013
+   ]
+  },
+  "temporal_quantum only - all": {
+   "diff": -0.0275,
+   "ci95": [
+    -0.0542,
+    -0.0021
+   ]
+  },
+  "all minus procedural - all": {
+   "diff": -0.0096,
+   "ci95": [
+    -0.0245,
+    0.0046
+   ]
+  },
+  "legal_substance only - procedural only": {
+   "diff": -0.0027,
+   "ci95": [
+    -0.0336,
+    0.0274
+   ]
+  },
+  "legal_substance only - temporal_quantum only": {
+   "diff": 0.0019,
+   "ci95": [
+    -0.0247,
+    0.0266
+   ]
+  },
+  "procedural only - temporal_quantum only": {
+   "diff": 0.0046,
+   "ci95": [
+    -0.0226,
+    0.0334
+   ]
+  }
+ }
+}
