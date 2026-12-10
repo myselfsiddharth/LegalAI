@@ -4,8 +4,8 @@
 #   sbatch --export=ALL,TRAIN=all sol/job.slurm   # upper bound
 #SBATCH --job-name=lexgraph-ce
 #SBATCH --partition=public
-#SBATCH --qos=class
-#SBATCH --account=class_cse57382398fall2026
+# Account and QoS are not stored in the repo: set SBATCH_ACCOUNT and SBATCH_QOS on Sol
+# (e.g. in ~/.bashrc), or pass  sbatch -A <account> -q <qos> ...
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=48G

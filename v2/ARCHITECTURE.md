@@ -272,7 +272,7 @@ The reading below was written into `s4_eval.py` **before** the result was seen, 
 post-hoc rationalisation.
 
 **Established:** the element layer, as a *representation*, carries less outcome signal than the facts
-it is derived from. Routing facts→elements→outcome is worse than facts→outcome. For the professor's
+it is derived from. Routing facts→elements→outcome is worse than facts→outcome. For the architecture's
 third arrow — facts + authorities → win/lose — the element layer is a liability.
 
 **Not established:** that the layer is legally wrong. Three independent reasons it is still the most
@@ -411,7 +411,7 @@ headroom is now reported alongside every arm.
 
 ### What this means for the architecture
 
-The professor's instruction was *"Fact Patterning by Claim Family (**find claims, cluster**)"*. S2
+The original design called for *"Fact Patterning by Claim Family (**find claims, cluster**)"*. S2
 clusters, and it works. S4 then **replaced those clusters with an authored ontology, and that is the
 step that broke**. The architecture's shape was right; substituting doctrine for data was wrong.
 

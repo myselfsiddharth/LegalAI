@@ -1,4 +1,4 @@
-# demo — the group demo (15% of the grade)
+# demo — the research demo
 
 ```
 .venv/bin/python -m demo.build_pack          # once, ~2 min

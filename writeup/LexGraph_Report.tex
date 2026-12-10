@@ -29,9 +29,8 @@
 
 \title{\textbf{LexGraph --- Technical Report}\\[6pt]
 \large Leakage, Discretisation and Authority Grounding in\\
-Indian Supreme Court Judgment Prediction\\[10pt]
-\normalsize CSE 573: Semantic Web Mining --- Arizona State University}
-\author{Instructor: Prof.\ Hasan Davulcu \quad TA: Anshul Trivedi}
+Indian Supreme Court Judgment Prediction}
+\author{}
 \date{3 October 2026}
 
 \begin{document}
@@ -911,7 +910,7 @@ The downstream consequence is §\ref{sec:patterns}: 0 of 498 patterns survive co
 \section{The intended architecture, built properly and measured (v2)}\label{sec:v2}
 
 Everything above measures a pipeline that was \emph{specified} one way and \emph{implemented}
-another. The intended design --- the professor's framing, and the project's original plan --- runs:
+another. The intended design --- the project's original plan --- runs:
 
 \begin{center}
 facts $\rightarrow$ fact families $\rightarrow$ fact patterns by claim family $\rightarrow$
@@ -2438,7 +2437,7 @@ briefs), the same judge (\code{quote\_check.v2}), the same picture.
 Every reranker so far is a prompted LLM. The Supreme Court's own citations are free supervision: (facts
 of a citing case, card of a case it cited) is a positive; cards it did not cite are negatives.
 \code{sol/} trains \code{law-ai/InLegalBERT} as a cross-encoder on them on ASU's Sol cluster (one A100
-80\,GB per job, Slurm, account \code{class\_cse57382398fall2026}).
+80\,GB per job, Slurm).
 
 \paragraph{Data} \code{sol/build\_pairs.py}, run locally. Queries are the citing case's extracted facts
 (1,062 land cases) or, for other citing judgments, their opening 4,000 characters with case names and
@@ -2665,7 +2664,7 @@ decided judgments to a model: a \textbf{benchmark-construction finding, not an i
 
 \noindent
 What this is instead: a well-controlled workshop paper (NLLP at EMNLP, or JURIX) with two real
-methodological contributions and a constructive positive result. A good outcome for a class project;
+methodological contributions and a constructive positive result. A solid outcome,
 not a disruption.
 
 %==============================================================================

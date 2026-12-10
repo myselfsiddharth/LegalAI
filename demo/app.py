@@ -37,7 +37,7 @@ ELS = load("elements.json")
 
 st.title("LexGraph")
 st.caption("Leakage, discretisation and authority grounding in Indian Supreme Court "
-           "land-dispute judgments · CSE 573")
+           "land-dispute judgments")
 
 t1, t2, t3, t4 = st.tabs(["① The finding", "② Explore a case",
                           "③ Try your own facts", "④ Why the symbolic pipeline fails"])

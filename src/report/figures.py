@@ -1,9 +1,9 @@
 """Canonical numbers for written output, read from the experiment files rather than retyped.
 
-Every figure quoted in the proposal or the final report comes from here, and here reads
-`experiments/`. The alternative — transcribing numbers into a document — is how a report ends up
-claiming something the code no longer produces, which already happened once on this project when a
-proposal section was written against results that a later fix had changed.
+Every figure quoted in a written document comes from here, and here reads `experiments/`. The
+alternative — transcribing numbers into a document — is how a report ends up claiming something the
+code no longer produces, which already happened once on this project when a section was written
+against results that a later fix had changed.
 
 `collect()` raises if a required experiment file is missing, so a document cannot be generated from
 a half-finished run.
