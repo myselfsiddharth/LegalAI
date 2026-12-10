@@ -1,7 +1,7 @@
 # LexGraph: legal AI research
 
 Instructions for any coding agent working in this repo (Claude Code, Cursor, Codex). Claude-specific
-tooling is in `CLAUDE.md`. Updated 2026-12-09.
+tooling is in `CLAUDE.md`. Updated 2026-12-10.
 
 ## What this is, and what phase it is in
 
@@ -9,27 +9,34 @@ A research project on legal judgment prediction (LJP) over **all 26,688 Indian S
 (1950–2025), focused on land/property cases.
 
 **Current priority: the ICAIL 2027 paper**, `paper/icail2027/main.tex` (ACM sigconf, anonymous,
-7 of 10 pages). It is **due 2027-01-28**, and no arXiv preprint may go up before 2027-04-19. The
+9 of 10 pages). It is **due 2027-01-28**, and no arXiv preprint may go up before 2027-04-19. The
 submission checklist is `paper/icail2027/README.md`. Read it before touching the paper.
 
 The second track is a **research-brief tool for litigators** (`product/`). It is a working local
 prototype, not a live product. Its full results log is `product/RESULTS.md`.
 
 ### What the research establishes (two measurements, not a working predictor)
-1. **Leakage.** The input construction used by the published state of the art beats facts-only by
-   +0.111 to +0.181 AUROC, and almost all of that gain is outcome language that survives deletion of the operative order. The
-   residue reaches about **128 words** past the boundary, on four splits. A length-matched window set
-   further back scores no better than the facts. The court's reasoning adds only about +0.025. It holds
-   in all eight decades, and on ILDC itself (+0.055 with TF-IDF).
-2. **Discretisation.** Projecting facts into a symbolic vocabulary costs about 0.09 AUROC. The cause is
-   discretisation itself, not the ontology. An induced vocabulary of equal granularity is
-   indistinguishable: −0.025 [−0.071, +0.020].
-3. **Honest ceiling.** InLegalBERT on facts only reaches 0.695 AUROC (3 seeds). The same model on the
-   leaky window reaches 0.907.
+All leakage numbers are from the **v2 deletion** (cut at the first operative sentence, files `*_v2.json`).
+v1 cut by paragraph and left the operative order in 47% of forum final windows; its numbers (+0.111 to
++0.181, "~128 words") are superseded and must not be quoted as findings. See `PREREG_revision.md`.
+1. **Leakage.** The input construction used by the published state of the art (the final 512 words before
+   the deletion) beats facts-only by **+0.065 to +0.124** AUROC on four splits. TF-IDF loses significance
+   **64 to 256 words** back; a fine-tuned InLegalBERT still finds it 256 words back and loses it at 512.
+   Pre-registered sentence-role experiments (**AI-tagged**, two LLMs) say it is outcome disclosure:
+   removing disclosure sentences removes all of it on forum and about two-thirds on temporal (share
+   0.68 [0.47, 1.07]); deleting the concluding passage too gives the same split. Reasoning adds only
+   +0.008 to +0.024 after a 512-word cut. Significant in 6 of 8 decades. On ILDC (its own deletion,
+   full training set) +0.099.
+2. **Discretisation.** Projecting facts into a symbolic vocabulary costs about 0.08–0.09 AUROC. The cause
+   is discretisation itself, not the ontology: an induced vocabulary of equal granularity is not
+   distinguishable from the authored one, −0.013 [−0.063, +0.037] (v2), but nor is it shown equivalent
+   at ±0.03.
+3. **Honest ceiling.** InLegalBERT on facts only reaches 0.694 AUROC (3 seeds, s.d. 0.004). The same
+   model on the final window reaches 0.883 (v2).
 
 **Neither critique is novel.** Nigam & Deroy (2023), Watson et al. (2026), Sadowski & Chudziak (2026)
-and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, the ~128-word
-margin, and the induced-vs-authored control. Never write "we broke the benchmark".
+and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, a measured
+margin, a sentence-level test that the residue is disclosure, and the induced-vs-authored control. Never write "we broke the benchmark".
 
 ## Source of truth: read this before quoting any number
 
@@ -37,8 +44,8 @@ margin, and the induced-vs-authored control. Never write "we broke the benchmark
 
 - Result files are the record. Every number in the paper must trace to one of them, and the report is
   **stale or wrong in places**. The known discrepancies are tabled in `paper/icail2027/README.md`. For
-  example, the representation ladder is 0.093 not 0.097, the lexical cue audit flags 2 of 5 runs not
-  "fails 3 of 4", and P=0.846 is a bootstrap share, not a p-value.
+  example, the representation ladder is 0.093 not 0.097, the lexical cue audit flags 0 of 5 runs under v2
+  (2 of 5 under v1), not "fails 3 of 4", and P=0.846 is a bootstrap share, not a p-value.
 - The report also **misquotes Sadowski & Chudziak**. Before quoting any paper, check the quote against
   its PDF.
 - `PROJECT_STATUS.md` (2026-11-19) is the plain-language state of play, with the milestone list.
