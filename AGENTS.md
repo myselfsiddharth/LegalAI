@@ -39,8 +39,10 @@ by paragraph and left the operative order in 47% of forum final windows; its num
    not shown equivalent at ±0.03. **Era control:** decade-only scores 0.623. Masked facts-only text
    beats it (+0.054 [+0.025, +0.080]); extracted fact text does not (+0.007, n.s.); the symbols fall
    below it. Soft induced basis 0.619 (temperature chosen by train CV); 66 authored elements 0.518.
-3. **Honest ceiling.** InLegalBERT on facts only: 0.694 AUROC under v2 (3 seeds, s.d. 0.004), and 0.883
-   on the final window. The v3 rerun is in `ft/experiments/*_v3*`.
+3. **Honest ceiling.** On the cleaned baseline InLegalBERT on facts only does not beat TF-IDF: two seeds
+   reach 0.681, a third failed to train (dev 0.578), mean-of-seeds prediction +0.017 [−0.015, +0.048]
+   over TF-IDF (0.671), n=893. Ceiling about 0.68. The same model on the final window reaches 0.870
+   (n=788); w1 is −0.007, 90% bound 0.024, so its margin is 512 words. (v2: 0.694 / 0.883.)
 
 **Neither critique is novel.** Nigam & Deroy (2023), Watson et al. (2026), Sadowski & Chudziak (2026)
 and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, a measured
