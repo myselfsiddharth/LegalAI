@@ -64,3 +64,9 @@ product/matters/
 
 # Sol training pairs: 50MB, rebuilt by `python -m sol.build_pairs`
 sol/data/
+
+# Claude Code: personal files stay local
+CLAUDE.local.md
+.claude/settings.local.json
+.playwright-mcp/
+.claude/*.local.*
