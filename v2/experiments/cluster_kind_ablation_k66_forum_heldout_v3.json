@@ -1,0 +1,136 @@
+{
+ "split": "forum_heldout",
+ "k": 66,
+ "temp": 0.25,
+ "n_train": 3024,
+ "n_test": 813,
+ "kind_labels_from": "named_clusters_k66_forum_heldout_v3.json (qwen3-235b-a22b, name_fact_cluster.v1)",
+ "refit_check": {
+  "full_auroc": 0.6167,
+  "saved": 0.6167,
+  "max_univariate_gap": 0.0
+ },
+ "bootstrap": 2000,
+ "results": {
+  "all": {
+   "n_clusters": 66,
+   "auroc": 0.6167
+  },
+  "legal_substance only": {
+   "n_clusters": 26,
+   "auroc": 0.5995
+  },
+  "procedural only": {
+   "n_clusters": 20,
+   "auroc": 0.5739
+  },
+  "temporal_quantum only": {
+   "n_clusters": 17,
+   "auroc": 0.5922
+  },
+  "all minus procedural": {
+   "n_clusters": 46,
+   "auroc": 0.6179
+  }
+ },
+ "paired": {
+  "legal_substance only - all": {
+   "diff": -0.0172,
+   "ci95": [
+    -0.046,
+    0.0127
+   ],
+   "ci90": [
+    -0.0419,
+    0.007
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0419
+  },
+  "procedural only - all": {
+   "diff": -0.0428,
+   "ci95": [
+    -0.0753,
+    -0.0113
+   ],
+   "ci90": [
+    -0.0693,
+    -0.0175
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0693
+  },
+  "temporal_quantum only - all": {
+   "diff": -0.0245,
+   "ci95": [
+    -0.0581,
+    0.0099
+   ],
+   "ci90": [
+    -0.0516,
+    0.0048
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0516
+  },
+  "all minus procedural - all": {
+   "diff": 0.0012,
+   "ci95": [
+    -0.0142,
+    0.0159
+   ],
+   "ci90": [
+    -0.0118,
+    0.0133
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": true,
+   "equivalence_bound": 0.0133
+  },
+  "legal_substance only - procedural only": {
+   "diff": 0.0256,
+   "ci95": [
+    -0.0093,
+    0.0615
+   ],
+   "ci90": [
+    -0.0041,
+    0.0555
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0555
+  },
+  "legal_substance only - temporal_quantum only": {
+   "diff": 0.0073,
+   "ci95": [
+    -0.0179,
+    0.034
+   ],
+   "ci90": [
+    -0.0148,
+    0.0288
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": true,
+   "equivalence_bound": 0.0288
+  },
+  "procedural only - temporal_quantum only": {
+   "diff": -0.0183,
+   "ci95": [
+    -0.0532,
+    0.0154
+   ],
+   "ci90": [
+    -0.0472,
+    0.0097
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0472
+  }
+ }
+}

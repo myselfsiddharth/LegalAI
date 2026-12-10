@@ -30,20 +30,23 @@ def main() -> None:
                     help="use seeds 1, 2 and the re-run of 573 (probabilities saved, Sol, 2026-11-21); "
                          "writes ft_masked_summary_3seeds.json and leaves the two-seed file alone")
     args = ap.parse_args()
-    seeds = (1, 2, 573) if args.three_seeds else (1, 2)
+    v3 = paths.BASE_VERSION == "v3"                    # v3: the cleaned facts-only baseline
+    seeds = (573, 574, 575) if v3 else ((1, 2, 573) if args.three_seeds else (1, 2))
+    arm = "masked_v3" if v3 else "masked"
     split = json.loads((paths.SPLITS / "forum_heldout.json").read_text())
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
     text = {}
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path() if v3 else paths.INTERIM / "masked_text.jsonl"):
         r = json.loads(line)
         if (r.get("masked_text") or "").strip():
             text[r["doc_id"]] = r["masked_text"]
 
-    ft = {s: np.load(EXP / f"probs_masked_InLegalBERT_seed{s}.npz") for s in seeds}
-    te = [str(c) for c in ft[1]["case_ids"]]
+    ft = {s: np.load(EXP / f"probs_{arm}_InLegalBERT_seed{s}.npz") for s in seeds}
+    s0 = seeds[0]
+    te = [str(c) for c in ft[s0]["case_ids"]]
     for s in seeds:
-        assert list(ft[s]["case_ids"]) == list(ft[1]["case_ids"]), "seeds disagree on case order"
+        assert list(ft[s]["case_ids"]) == list(ft[s0]["case_ids"]), "seeds disagree on case order"
     tr = [c for c in split["train"] if c in ylab and c in text]
     yte = np.array([ylab[c] for c in te]); ytr = np.array([ylab[c] for c in tr])
 
@@ -55,7 +58,8 @@ def main() -> None:
     tf = {"auroc": float(roc_auc_score(yte, p_tf)), "acc": float(accuracy_score(yte, p_tf > .5))}
 
     probs = {s: ft[s]["probs"].astype(float) for s in ft}
-    probs["mean12"] = (probs[1] + probs[2]) / 2
+    if not v3:
+        probs["mean12"] = (probs[1] + probs[2]) / 2
     probs["mean_all"] = np.mean([probs[s] for s in seeds], axis=0)
     rng = np.random.default_rng(SEED)
     idx = [rng.integers(0, len(yte), len(yte)) for _ in range(2000)]
@@ -67,7 +71,7 @@ def main() -> None:
                 "ci95": [float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))],
                 "p_le_0": float((d <= 0).mean())}
 
-    runs = {} if args.three_seeds else {"seed0": SEED0}
+    runs = {} if (args.three_seeds or v3) else {"seed0": SEED0}
     for s in seeds:
         runs[f"seed{s}"] = {"auroc": float(roc_auc_score(yte, probs[s])),
                             "acc": float(accuracy_score(yte, probs[s] > .5))}
@@ -78,10 +82,12 @@ def main() -> None:
                               "acc": float(np.mean(ac)), "acc_sd": float(np.std(ac, ddof=1))},
            "tfidf_refit_same_cases": tf,
            "paired_vs_tfidf": {**{f"seed{s}": paired(probs[s], p_tf) for s in seeds},
-                               "mean_of_seeds_1_2": paired(probs["mean12"], p_tf),
+                               **({} if v3 else {"mean_of_seeds_1_2": paired(probs["mean12"], p_tf)}),
                                "mean_of_saved_seeds": paired(probs["mean_all"], p_tf)},
+           "facts_only_arm": arm, "baseline_version": paths.VERSION or "v1",
            "preregistered_boundary": 0.69}
-    name = "ft_masked_summary_3seeds.json" if args.three_seeds else "ft_masked_summary.json"
+    name = ("ft_masked_summary_v3.json" if v3 else
+            "ft_masked_summary_3seeds.json" if args.three_seeds else "ft_masked_summary.json")
     (EXP / name).write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 
