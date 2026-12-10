@@ -42,22 +42,31 @@ for _d in (INTERIM, PROCESSED, GOLD, PATTERNS, SPLITS, CACHE):
 # before, so no v1 result is ever overwritten.
 #   LEXGRAPH_VERSION=v2       primary: the decision deleted from its first operative sentence on
 #   LEXGRAPH_VERSION=v2concl  the concluding passage deleted too
+# ---- VERSION 3 (2026-12-10): the v2 cuts on a cleaned baseline. The facts-only text loses the
+# reporter's header (Author/Bench lines, CITATOR INFO, ACT and HEADNOTE: everything before the
+# judgment heading except the title) and every strong disposition sentence anywhere in the
+# judgment, including the orders of earlier opinions. The order-removed text loses the header and
+# the headnote too. v1 and v2 files are untouched; v3 reads and writes *_v3 files.
+#   LEXGRAPH_VERSION=v3       primary
+#   LEXGRAPH_VERSION=v3concl  the concluding passage deleted too
 VERSION = os.environ.get("LEXGRAPH_VERSION", "").strip()
-assert VERSION in ("", "v2", "v2concl"), f"unknown LEXGRAPH_VERSION={VERSION!r}"
+assert VERSION in ("", "v2", "v2concl", "v3", "v3concl"), f"unknown LEXGRAPH_VERSION={VERSION!r}"
+BASE_VERSION = VERSION.removesuffix("concl")     # "" | v2 | v3: which masked/corpus file to read
 
 
 def masked_text_path() -> Path:
-    """masked_text.jsonl (v1) or masked_text_v2.jsonl; both versions share masked_text exactly."""
-    return INTERIM / ("masked_text_v2.jsonl" if VERSION else "masked_text.jsonl")
+    """masked_text.jsonl (v1), masked_text_v2.jsonl (v2, v2concl) or masked_text_v3.jsonl."""
+    return INTERIM / (f"masked_text_{BASE_VERSION}.jsonl" if VERSION else "masked_text.jsonl")
 
 
 def corpus_wide_path() -> Path:
-    return INTERIM / ("corpus_wide_v2.jsonl" if VERSION else "corpus_wide.jsonl")
+    return INTERIM / (f"corpus_wide_{BASE_VERSION}.jsonl" if VERSION else "corpus_wide.jsonl")
 
 
 def ildc_field() -> str:
-    """The order-removed text field to read. In the v2 files `ildc_style_text` IS the v2 primary."""
-    return "ildc_style_text_concl" if VERSION == "v2concl" else "ildc_style_text"
+    """The order-removed text field to read. In the v2/v3 files `ildc_style_text` IS that
+    version's primary."""
+    return "ildc_style_text_concl" if VERSION.endswith("concl") else "ildc_style_text"
 
 
 def versioned(path: Path) -> Path:

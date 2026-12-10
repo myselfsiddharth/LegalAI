@@ -56,7 +56,9 @@ from v2.element_catalogue import all_elements, load_claims
 
 SEED = 573
 PROMPT_ID = "name_fact_cluster.v1"
-MODEL = "qwen3-235b-a22b-instruct-2507"
+# The gateway renamed qwen3-235b-a22b-instruct-2507 (the v1/v2 naming model) to qwen3-235b-a22b;
+# the old name no longer resolves. Same model, new name.
+MODEL = "qwen3-235b-a22b"
 TEMP = 0.25
 
 
@@ -75,6 +77,13 @@ def name_one(members: list[str]) -> ClusterName | None:
         [{"role": "system", "content": client.load_prompt(PROMPT_ID)},
          {"role": "user", "content": f"## STATEMENTS IN THIS GROUP\n\n{body}"}],
         model=MODEL, json_schema=ClusterName, prompt_id=PROMPT_ID, max_tokens=600)
+    for _ in range(4):                         # ok=False is a dropped call, not an empty answer
+        if res.ok and res.parsed is not None:
+            return res.parsed
+        res = client.complete(
+            [{"role": "system", "content": client.load_prompt(PROMPT_ID)},
+             {"role": "user", "content": f"## STATEMENTS IN THIS GROUP\n\n{body}"}],
+            model=MODEL, json_schema=ClusterName, prompt_id=PROMPT_ID, max_tokens=600)
     return res.parsed if res.ok else None
 
 
@@ -97,8 +106,10 @@ def main() -> None:
     for i, f in enumerate(facts):
         by_case.setdefault(f["case_id"], []).append(i)
 
-    tr = [c for c in split["train"] if c in by_case and c in ylab]
-    te = [c for c in split["test"] if c in by_case and c in ylab]
+    from src.data.mask import v3_contaminated_ids
+    _ex = v3_contaminated_ids()                          # v3: drop the 505 contaminated cases
+    tr = [c for c in split["train"] if c in by_case and c in ylab and c not in _ex]
+    te = [c for c in split["test"] if c in by_case and c in ylab and c not in _ex]
     ytr = np.array([ylab[c] for c in tr])
     yte = np.array([ylab[c] for c in te])
 
@@ -137,6 +148,9 @@ def main() -> None:
         named = list(pool.map(lambda j: name_one(members[j]), range(args.k)))
     got = sum(1 for n in named if n is not None)
     print(f"  named {got}/{args.k}\n")
+    if got < args.k:
+        raise SystemExit(f"{args.k - got} clusters unnamed after retries (dropped calls); "
+                         "not writing a partial naming")
 
     # nearest authored element, by descriptor cosine
     els = all_elements(load_claims())
@@ -188,7 +202,8 @@ def main() -> None:
     print(f"  mean similarity to the nearest authored element: "
           f"top {args.top} = {sim_top:.3f}, all = {sim_all:.3f}")
 
-    out = paths.EXPERIMENTS / f"named_clusters_k{args.k}_{args.split}.json"
+    from src.paths import versioned
+    out = versioned(paths.EXPERIMENTS / f"named_clusters_k{args.k}_{args.split}.json")
     out.write_text(json.dumps({
         "stage": "3d name the induced clusters", "split": args.split, "k": args.k,
         "model": MODEL, "prompt_id": PROMPT_ID, "temp": TEMP,

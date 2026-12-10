@@ -42,7 +42,9 @@ def main() -> None:
     labels = {d: (1 if r["outcome"] == "WIN" else 0)
               for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
     masked = {json.loads(l)["doc_id"]: json.loads(l)["masked_text"]
-              for l in open(paths.INTERIM / "masked_text.jsonl")}
+              for l in open(paths.masked_text_path())}     # v3: the cleaned baseline
+    from src.data.mask import v3_contaminated_ids
+    excluded = v3_contaminated_ids()                     # empty outside v3
     fact_text: dict[str, list[str]] = {}
     for line in open(paths.INTERIM / "facts.jsonl"):
         r = json.loads(line)
@@ -52,7 +54,8 @@ def main() -> None:
 
     def usable(ids):
         return [c for c in ids
-                if fb.canon.get(c) and c in labels and masked.get(c) and fact_text.get(c)]
+                if fb.canon.get(c) and c in labels and masked.get(c) and fact_text.get(c)
+                and c not in excluded]
 
     tr, te = usable(split["train"]), usable(split["test"])
     ytr = np.array([labels[c] for c in tr])
@@ -65,6 +68,8 @@ def main() -> None:
                                   random_state=SEED)
 
     results = []
+    probs: dict[str, np.ndarray] = {}
+    mats: dict[str, tuple] = {}
 
     def tfidf_rung(name, texts):
         vec = TfidfVectorizer(max_features=50_000, ngram_range=(1, 2), min_df=3,
@@ -72,8 +77,9 @@ def main() -> None:
         Xtr = vec.fit_transform(texts[c] for c in tr)
         Xte = vec.transform(texts[c] for c in te)
         m = lr().fit(Xtr, ytr)
-        results.append(metrics.evaluate(yte, m.predict(Xte), m.predict_proba(Xte)[:, 1],
-                                        name=name))
+        probs[name] = m.predict_proba(Xte)[:, 1]
+        mats[name] = (Xtr, Xte)
+        results.append(metrics.evaluate(yte, m.predict(Xte), probs[name], name=name))
         results[-1]["n_features"] = Xtr.shape[1]
 
     tfidf_rung("1. masked text", masked)
@@ -87,6 +93,56 @@ def main() -> None:
                                     m.predict_proba(Xte[:, mask])[:, 1],
                                     name="3. canonical atoms"))
     results[-1]["n_features"] = int(mask.sum())
+
+    # the era control (2026-12-10): one-hot decade only, on the same case set
+    final = load_final()
+    decs = sorted({int(final[c]["year"]) // 10 for c in tr})
+    di = {d: i for i, d in enumerate(decs)}
+    Dtr = np.zeros((len(tr), len(decs)), dtype=np.float32)
+    Dte = np.zeros((len(te), len(decs)), dtype=np.float32)
+    for M, ids in ((Dtr, tr), (Dte, te)):
+        for i, c in enumerate(ids):
+            j = di.get(int(final[c]["year"]) // 10)
+            if j is not None:
+                M[i, j] = 1.0
+    m = lr().fit(Dtr, ytr)
+    probs["0b. decade only"] = m.predict_proba(Dte)[:, 1]
+    results.append(metrics.evaluate(yte, m.predict(Dte), probs["0b. decade only"],
+                                    name="0b. decade only"))
+    results[-1]["n_features"] = len(decs)
+
+    # does the text add outcome signal BEYOND era? text + decade one-hot vs decade alone
+    from scipy.sparse import csr_matrix, hstack
+    for name in ("1. masked text", "2. extracted fact text"):
+        Xtr, Xte = mats[name]
+        m = lr().fit(hstack([Xtr, csr_matrix(Dtr)]).tocsr(), ytr)
+        key = name + " + decade"
+        probs[key] = m.predict_proba(hstack([Xte, csr_matrix(Dte)]).tocsr())[:, 1]
+        results.append(metrics.evaluate(yte, (probs[key] >= 0.5).astype(int), probs[key],
+                                        name=key))
+
+    from sklearn.metrics import roc_auc_score
+    rng = np.random.default_rng(SEED)
+    boots = []
+    while len(boots) < 2000:
+        i = rng.integers(0, len(yte), len(yte))
+        if len(set(yte[i].tolist())) == 2:
+            boots.append(i)
+    era = {}
+    for a, b in (("1. masked text", "0b. decade only"),
+                 ("2. extracted fact text", "0b. decade only"),
+                 ("1. masked text + decade", "0b. decade only"),
+                 ("2. extracted fact text + decade", "0b. decade only"),
+                 ("1. masked text", "2. extracted fact text")):
+        d = np.array([roc_auc_score(yte[i], probs[a][i]) - roc_auc_score(yte[i], probs[b][i])
+                      for i in boots])
+        point = roc_auc_score(yte, probs[a]) - roc_auc_score(yte, probs[b])
+        era[f"{a} - {b}"] = {"diff": round(float(point), 4),
+                             "ci95": [round(float(np.percentile(d, 2.5)), 4),
+                                      round(float(np.percentile(d, 97.5)), 4)],
+                             "ci90": [round(float(np.percentile(d, 5)), 4),
+                                      round(float(np.percentile(d, 95)), 4)],
+                             "p_le_0": round(float((d <= 0).mean()), 4)}
 
     maj = metrics.majority_baseline(ytr, yte)
     results.insert(0, metrics.evaluate(yte, maj["global"], name="0. majority"))
@@ -109,11 +165,20 @@ def main() -> None:
         print(f"  canonicalisation (facts -> atoms): {f_:.3f} -> {a:.3f}  "
               f"({'preserves' if abs(f_-a) < 0.03 else 'DESTROYS'} the signal)")
 
-    out = paths.EXPERIMENTS / "paper1" / f"representation_ladder_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"representation_ladder_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"split": args.split, "split_hash": split.get("hash"),
                                "n_train": len(tr), "n_test": len(te),
-                               "results": results}, indent=1))
+                               "baseline_version": paths.VERSION or "v1",
+                               "excluded_contaminated_cases_corpus": len(excluded),
+                               "results": results,
+                               "era_control": era,
+                               "era_control_note": "paired bootstrap, 2000 resamples, same test "
+                               "cases; '+ decade' rows append the decade one-hot to the TF-IDF "
+                               "features. On a split whose test decades are unseen in training "
+                               "the decade control is degenerate."}, indent=1))
+    for k, v in era.items():
+        print(f"  {k:52s} {v['diff']:+.4f}  95% {v['ci95']}")
     print(f"\n-> {out}")
 
 

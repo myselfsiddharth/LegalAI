@@ -235,6 +235,8 @@ def main() -> None:
                     "ILDC's labels nor ILDC's deletion boundary"],
         "cue_audit": audit, "results": results, "paired": comps,
         "contamination_depth_sweep": sweep, "advantage_gone_at_offset_words": clean_at,
+        "tolerance_margin_offset_words": metrics.tolerance_margin(sweep) if sweep else None,
+        "tolerance_rule": metrics.TOLERANCE_RULE, "baseline_version": paths.VERSION or "v1",
         "land_corpus_boundary_words": 128, "by_era": eras, "verdict": verdict}, indent=1))
     print(f"\n-> {out}")
 

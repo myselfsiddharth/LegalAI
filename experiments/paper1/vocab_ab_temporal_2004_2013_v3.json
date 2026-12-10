@@ -1,0 +1,117 @@
+{
+ "split": "temporal_2004_2013",
+ "n_train": 3069,
+ "n_test": 723,
+ "baseline_version": "v3",
+ "excluded_contaminated_cases_corpus": 505,
+ "induced_vocab_file": "induced_facts_temporal_2004_2013.jsonl",
+ "text": {
+  "auroc": 0.5407,
+  "features": 40486
+ },
+ "induced": {
+  "auroc": 0.5275,
+  "features": 326
+ },
+ "ontology": {
+  "auroc": 0.4845,
+  "features": 1849
+ },
+ "decade_only": {
+  "auroc": 0.5,
+  "features": 6
+ },
+ "paired": {
+  "text - induced": {
+   "diff": 0.0132,
+   "ci95": [
+    -0.0377,
+    0.0659
+   ],
+   "p_le_0": 0.2975,
+   "ci90": [
+    -0.0308,
+    0.0559
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0559
+  },
+  "text - ontology": {
+   "diff": 0.0562,
+   "ci95": [
+    0.0003,
+    0.1161
+   ],
+   "p_le_0": 0.024,
+   "ci90": [
+    0.0092,
+    0.1029
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1029
+  },
+  "induced - ontology": {
+   "diff": 0.043,
+   "ci95": [
+    -0.0103,
+    0.095
+   ],
+   "p_le_0": 0.0615,
+   "ci90": [
+    -0.0022,
+    0.0871
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0871
+  },
+  "text - decade": {
+   "diff": 0.0407,
+   "ci95": [
+    -0.0055,
+    0.0825
+   ],
+   "p_le_0": 0.0405,
+   "ci90": [
+    0.0022,
+    0.0763
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0763
+  },
+  "induced - decade": {
+   "diff": 0.0275,
+   "ci95": [
+    -0.0165,
+    0.0698
+   ],
+   "p_le_0": 0.1145,
+   "ci90": [
+    -0.0089,
+    0.0621
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0621
+  },
+  "ontology - decade": {
+   "diff": -0.0155,
+   "ci95": [
+    -0.0626,
+    0.0292
+   ],
+   "p_le_0": 0.757,
+   "ci90": [
+    -0.0536,
+    0.0216
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0536
+  }
+ },
+ "verdict": "the ONTOLOGY vocabulary is the problem -- induce it instead"
+}

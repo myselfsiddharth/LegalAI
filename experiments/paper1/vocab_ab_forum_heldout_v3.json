@@ -1,0 +1,117 @@
+{
+ "split": "forum_heldout",
+ "n_train": 3024,
+ "n_test": 813,
+ "baseline_version": "v3",
+ "excluded_contaminated_cases_corpus": 505,
+ "induced_vocab_file": "induced_facts_forum_heldout.jsonl",
+ "text": {
+  "auroc": 0.6296,
+  "features": 43882
+ },
+ "induced": {
+  "auroc": 0.5471,
+  "features": 328
+ },
+ "ontology": {
+  "auroc": 0.5559,
+  "features": 1959
+ },
+ "decade_only": {
+  "auroc": 0.6228,
+  "features": 8
+ },
+ "paired": {
+  "text - induced": {
+   "diff": 0.0824,
+   "ci95": [
+    0.0388,
+    0.1269
+   ],
+   "p_le_0": 0.0,
+   "ci90": [
+    0.0464,
+    0.1197
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1197
+  },
+  "text - ontology": {
+   "diff": 0.0737,
+   "ci95": [
+    0.0263,
+    0.1201
+   ],
+   "p_le_0": 0.001,
+   "ci90": [
+    0.0331,
+    0.1131
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1131
+  },
+  "induced - ontology": {
+   "diff": -0.0087,
+   "ci95": [
+    -0.0602,
+    0.0392
+   ],
+   "p_le_0": 0.646,
+   "ci90": [
+    -0.0525,
+    0.0325
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0525
+  },
+  "text - decade": {
+   "diff": 0.0068,
+   "ci95": [
+    -0.0248,
+    0.0376
+   ],
+   "p_le_0": 0.3455,
+   "ci90": [
+    -0.02,
+    0.0327
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0327
+  },
+  "induced - decade": {
+   "diff": -0.0757,
+   "ci95": [
+    -0.1249,
+    -0.0269
+   ],
+   "p_le_0": 0.999,
+   "ci90": [
+    -0.1186,
+    -0.0348
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1186
+  },
+  "ontology - decade": {
+   "diff": -0.067,
+   "ci95": [
+    -0.1168,
+    -0.0146
+   ],
+   "p_le_0": 0.9935,
+   "ci90": [
+    -0.1094,
+    -0.0248
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1094
+  }
+ },
+ "verdict": "ANY reduction to ~345 symbols loses the signal -- \u00a78's itemisation is mis-specified regardless of vocabulary"
+}

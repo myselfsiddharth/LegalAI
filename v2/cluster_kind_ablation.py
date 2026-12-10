@@ -45,8 +45,11 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=66)
     args = ap.parse_args()
 
-    named = json.loads((paths.EXPERIMENTS /
-                        f"named_clusters_k{args.k}_{args.split}.json").read_text())
+    from src.paths import versioned as _ver
+    named_path = _ver(paths.EXPERIMENTS / f"named_clusters_k{args.k}_{args.split}.json")
+    if not named_path.exists():            # v2 reused v1's naming (the case set was unchanged)
+        named_path = paths.EXPERIMENTS / f"named_clusters_k{args.k}_{args.split}.json"
+    named = json.loads(named_path.read_text())
     split = json.loads((paths.SPLITS / f"{args.split}.json").read_text())
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
@@ -54,8 +57,10 @@ def main() -> None:
     by_case: dict[str, list[int]] = {}
     for i, f in enumerate(facts):
         by_case.setdefault(f["case_id"], []).append(i)
-    tr = [c for c in split["train"] if c in by_case and c in ylab]
-    te = [c for c in split["test"] if c in by_case and c in ylab]
+    from src.data.mask import v3_contaminated_ids
+    _ex = v3_contaminated_ids()                          # v3: drop the 505 contaminated cases
+    tr = [c for c in split["train"] if c in by_case and c in ylab and c not in _ex]
+    te = [c for c in split["test"] if c in by_case and c in ylab and c not in _ex]
     ytr = np.array([ylab[c] for c in tr])
     yte = np.array([ylab[c] for c in te])
 
@@ -127,7 +132,7 @@ def main() -> None:
     out = versioned(paths.EXPERIMENTS / f"cluster_kind_ablation_k{args.k}_{args.split}.json")
     out.write_text(json.dumps({
         "split": args.split, "k": args.k, "temp": TEMP, "n_train": len(tr), "n_test": len(te),
-        "kind_labels_from": f"named_clusters_k{args.k}_{args.split}.json "
+        "kind_labels_from": f"{named_path.name} "
                             f"({named['model']}, {named['prompt_id']})",
         "refit_check": {"full_auroc": round(full, 4), "saved": named["model_test_auroc"],
                         "max_univariate_gap": round(max_gap, 4)},

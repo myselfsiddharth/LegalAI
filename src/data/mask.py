@@ -37,6 +37,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass, asdict, field
+from functools import lru_cache
 
 from src import paths
 from src.data.segment import Unit, segment
@@ -171,6 +172,21 @@ class MaskedCase:
     v2_boundary: int | None = None
     v2_boundary_source: str = ""              # operative | region_fallback (no operative sentence)
     v2_operative_evidence: str = ""           # the sentence the cut starts at, for audit
+    # ---- VERSION 3 (2026-12-10). The same v2 cuts; a cleaned baseline. See v3_header_end and
+    # strong_disposition below. Every field above stays byte-identical.
+    #   masked_text_v3       masked_text minus the reporter's header (everything before the judgment
+    #                        heading except the title: Author/Bench lines, CITATOR INFO, ACT,
+    #                        HEADNOTE) and minus every strong disposition sentence anywhere in the
+    #                        judgment, e.g. the order of an earlier opinion in a split bench.
+    #   ildc_style_text_v3   the v2 cut text minus that header and the headnote, so the text before
+    #                        the final window carries no reporter summary.
+    masked_text_v3: str = ""
+    ildc_style_text_v3: str = ""
+    ildc_style_text_v3_concl: str = ""
+    v3_header_end: int = 0
+    v3_header_rule: str = ""                  # judgment_heading | label_lines | none
+    v3_dropped_disposition: list[str] = field(default_factory=list)
+    v3_dropped_header_sentences: int = 0
 
 
 def _classify(unit: Unit, order_start: int, frac: float) -> str:
@@ -262,6 +278,88 @@ def operative_start(text: str, order_start: int) -> tuple[int | None, str]:
     return lo + start, ev
 
 
+# ---- VERSION 3 helpers --------------------------------------------------------------------------
+# The case title, "X vs Y on 14 March, 1950", which states the parties and nothing decided. Kept.
+TITLE_RX = re.compile(r"\A.{0,400}?\bon\s+\d{1,2}\s+[A-Z][a-z]+,?\s+\d{4}", re.S)
+# Reporter header lines. A judgment heading after half the document is an ORDER heading at the end,
+# never the start of the judgment (99% of headings fall in the first 41% of the text).
+HEADER_LABEL = re.compile(
+    r"^\s*(?:Equivalent\s+citations|Author|Bench|CITATOR\s+INFO|CITATION|DATE\s+OF\s+JUDGMENT"
+    r"|PETITIONER|RESPONDENT|ACT|HEADNOTE|CASE\s+NO\.?)\s*:", re.M)
+HEADER_MAX_FRAC = 0.5
+HEADER_LABEL_WINDOW = 3000
+
+
+def header_end(text: str) -> tuple[int, str]:
+    """Character offset where the reporter's header ends, and the rule that found it."""
+    jm = JUDGMENT_START.search(text)
+    if jm and jm.start() < HEADER_MAX_FRAC * len(text):
+        return jm.end(), "judgment_heading"
+    last = None
+    for m in HEADER_LABEL.finditer(text, 0, min(len(text), HEADER_LABEL_WINDOW)):
+        last = m
+    if last is not None:
+        nl = text.find("\n", last.end())
+        return (nl if nl >= 0 else len(text)), "label_lines"
+    return 0, "none"
+
+
+@lru_cache(maxsize=1)
+def _strong_forms():
+    from src.data import labels as L
+    return (L.ALLOWED_T1, L.DISMISSED_T1, REPORTER_LINE, _operative_extra(L._PROC_T1))
+
+
+# What the strong forms must not take out of a facts-only text: a party's submission (argument is
+# kept by design), a conditional or a question, and a lower forum's history. Reading the first
+# match list (991 sentences) found these, and matches spanning a long gap ("appeal centres round the
+# point as to who ... succeed"), among the court's own dispositions.
+_SUBMISSION = re.compile(r"\b(?:submit\w*|contend\w*|contention|urg\w+|argu\w+|pray\w*|plea"
+                         r"|plead\w*|counsel|it\s+is\s+stated|grounds?\s+of\s+appeal)\b", re.I)
+_CONDITIONAL = re.compile(r"\b(?:if|whether|unless)\b", re.I)
+_HISTORY = re.compile(r"\b(?:came\s+to\s+be|was\s+to\s+stand|had\s+been|were|was)\b", re.I)
+STRONG_MAX_SPAN = 60          # chars, for a match ending in succeed/fail
+STRONG_MAX_SPAN_VERB = 110    # for one ending in an operative verb: '... are accordingly dismissed'
+
+
+def strong_disposition(s: str) -> str:
+    """The matched words if `s` states this court's disposition of its appeal or petition in the
+    strong forms the v2 cut uses (its own verb, or the reporter's line), else "". Negated verbs are
+    skipped as the labeller skips them; so are submissions, conditionals, history and long spans."""
+    from src.data import labels as L
+    for rx in _strong_forms():
+        for m in rx.finditer(s):
+            if rx is REPORTER_LINE:
+                return m.group(0)
+            w = m.group(0)
+            if L._negated(s, m) or re.search(r"disposed\s+of", w, re.I) or w.lower().startswith("which"):
+                continue                     # "disposed of" does not say which way it went
+            if len(w) > STRONG_MAX_SPAN and not (len(w) <= STRONG_MAX_SPAN_VERB and re.search(
+                    r"\b(?:allowed|dismissed|rejected|accepted)$", w, re.I)):
+                continue
+            if re.match(r"\s+to\b", s[m.end():]):
+                continue                     # "cannot be allowed to be taken", "allowed to amend"
+            if _SUBMISSION.search(s) or _CONDITIONAL.search(s[:m.start()]) or _HISTORY.search(w):
+                continue
+            return w
+    return ""
+
+
+def v3_contaminated_ids() -> set[str]:
+    """Under LEXGRAPH_VERSION=v3: the cases whose v1/v2 facts-only text held a strong disposition
+    sentence. Facts were extracted by LLM from that text, so the discretisation comparisons drop
+    these cases rather than trust facts that may restate the outcome. Empty outside v3."""
+    if paths.BASE_VERSION != "v3":
+        return set()
+    out = set()
+    with open(paths.masked_text_path()) as f:
+        for line in f:
+            r = json.loads(line)
+            if r.get("v3_dropped_disposition"):
+                out.add(r["doc_id"])
+    return out
+
+
 def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
     """`order_already_removed=True` for a corpus whose disposition is already deleted -- ILDC, for
     instance, where the authors removed the end sections stating the decision. Excluding an order
@@ -307,6 +405,15 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
     keep_v2: list[str] = []
     keep_v2_nh: list[str] = []
     keep_concl: list[str] = []
+    # v3
+    h_end, h_rule = header_end(text)
+    tm = TITLE_RX.match(text)
+    title = tm.group(0).strip() if (tm and h_end >= tm.end()) else ""
+    keep_v3: list[str] = [title] if title else []
+    keep_v3_concl: list[str] = [title] if title else []
+    kept_v3: list[str] = [title] if title else []
+    v3_disp: list[str] = []
+    v3_hdr = 0
     for u in units:
         frac = u.start / max(1, n)
         role = _classify(u, order_start, frac)
@@ -339,6 +446,14 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
             part = u.text[:b_v2 - u.start]
             if part.strip():
                 keep_v2_nh.append(part)
+        # v3: the same cuts, from the end of the header on, headnote excluded
+        if not in_headnote and role != "headnote":
+            lo = max(u.start, h_end)
+            for b, sink in ((b_v2, keep_v3), (b_concl, keep_v3_concl)):
+                if lo < min(u.end, b):
+                    part = u.text[lo - u.start:min(u.end, b) - u.start]
+                    if part.strip():
+                        sink.append(part)
 
         if role not in KEEP_ROLES:
             continue
@@ -354,6 +469,20 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
                 prior_bits.append(s.strip())    # separated, not deleted
                 continue
             kept.append((s_lo, s_hi, s))
+            # v3: the same sentence, unless it is header or a strong disposition
+            if s_hi <= h_end:
+                v3_hdr += 1
+                continue
+            s3 = s[max(0, h_end - s_lo):] if s_lo < h_end else s
+            if s_lo < HEADER_LABEL_WINDOW and HEADER_LABEL.search(s3):
+                v3_hdr += 1
+                continue
+            hit = strong_disposition(s3)
+            if hit:
+                v3_disp.append(s3.strip()[:300])
+                continue
+            if s3.strip():
+                kept_v3.append(s3)
 
     masked = "\n".join(s for _, _, s in kept)
     return MaskedCase(
@@ -367,6 +496,11 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
         v2_boundary=b_v2,
         v2_boundary_source="operative" if op_at is not None else "region_fallback",
         v2_operative_evidence=op_ev,
+        masked_text_v3="\n".join(kept_v3),
+        ildc_style_text_v3="\n".join(keep_v3),
+        ildc_style_text_v3_concl="\n".join(keep_v3_concl),
+        v3_header_end=h_end, v3_header_rule=h_rule,
+        v3_dropped_disposition=v3_disp, v3_dropped_header_sentences=v3_hdr,
         prior_court_text="\n".join(prior_bits),
         n_chars_original=n, n_chars_masked=len(masked),
         kept_spans=[[lo, hi] for lo, hi, _ in kept],
@@ -379,18 +513,34 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
 
 def versioned_record(d: dict) -> dict:
     """v1 file: exactly the v1 schema. v2 file: `ildc_style_text` IS the v2 primary, so every reader
-    switches by file alone; v1's text is kept beside it as `ildc_style_text_v1`."""
+    switches by file alone; v1's text is kept beside it as `ildc_style_text_v1`. v3 file: the same,
+    with `masked_text` and `ildc_style_text` the v3 texts, v1/v2's kept beside them."""
     v2 = {k: d.pop(k) for k in ("ildc_style_text_v2", "ildc_style_no_headnote_v2",
                                 "ildc_style_text_v2_concl", "v2_boundary", "v2_boundary_source",
                                 "v2_operative_evidence")}
+    v3 = {k: d.pop(k) for k in ("masked_text_v3", "ildc_style_text_v3", "ildc_style_text_v3_concl",
+                                "v3_header_end", "v3_header_rule", "v3_dropped_disposition",
+                                "v3_dropped_header_sentences")}
     if not paths.VERSION:
         return d
     d["ildc_style_text_v1"] = d["ildc_style_text"]
-    d["ildc_style_text"] = v2["ildc_style_text_v2"]
     d["ildc_style_no_headnote_v1"] = d["ildc_style_no_headnote"]
-    d["ildc_style_no_headnote"] = v2["ildc_style_no_headnote_v2"]
-    d["ildc_style_text_concl"] = v2["ildc_style_text_v2_concl"]
     d.update({k: v2[k] for k in ("v2_boundary", "v2_boundary_source", "v2_operative_evidence")})
+    if paths.BASE_VERSION == "v2":
+        d["ildc_style_text"] = v2["ildc_style_text_v2"]
+        d["ildc_style_no_headnote"] = v2["ildc_style_no_headnote_v2"]
+        d["ildc_style_text_concl"] = v2["ildc_style_text_v2_concl"]
+        return d
+    # v3
+    d["masked_text_v1v2"] = d["masked_text"]
+    d["masked_text"] = v3["masked_text_v3"]
+    d["n_chars_masked"] = len(d["masked_text"])
+    d["ildc_style_text_v2"] = v2["ildc_style_text_v2"]
+    d["ildc_style_text"] = v3["ildc_style_text_v3"]
+    d["ildc_style_no_headnote"] = v3["ildc_style_text_v3"]     # already headnote-free
+    d["ildc_style_text_concl"] = v3["ildc_style_text_v3_concl"]
+    d.update({k: v3[k] for k in ("v3_header_end", "v3_header_rule", "v3_dropped_disposition",
+                                 "v3_dropped_header_sentences")})
     return d
 
 
@@ -415,8 +565,11 @@ def main() -> None:
                 stats["cases_with_headnote"] += 1
             if mc.prior_court_text:
                 stats["cases_with_prior_court_text"] += 1
-            if mc.n_chars_masked < 500:
+            if len(mc.masked_text_v3 if paths.BASE_VERSION == "v3" else mc.masked_text) < 500:
                 stats["masked_too_short"] += 1
+            stats["v3_header_" + mc.v3_header_rule] += 1
+            stats["v3_cases_disposition_dropped"] += bool(mc.v3_dropped_disposition)
+            stats["v3_disposition_sentences"] += len(mc.v3_dropped_disposition)
             ratios.append(mc.n_chars_masked / max(1, mc.n_chars_original))
 
     import statistics
@@ -430,6 +583,11 @@ def main() -> None:
     print(f"  prior-court disposition separated: {stats['cases_with_prior_court_text']} "
           f"({100*stats['cases_with_prior_court_text']/n_cases:.1f}%)")
     print(f"  outcome-cue sentences scrubbed from KEPT units: {stats['dropped_cue_sentences']:,}")
+    if paths.BASE_VERSION == "v3":
+        print(f"  v3 header rule: " + ", ".join(f"{k[10:]} {v}" for k, v in stats.items()
+                                               if k.startswith("v3_header_")))
+        print(f"  v3 strong disposition sentences dropped: {stats['v3_disposition_sentences']} in "
+              f"{stats['v3_cases_disposition_dropped']} cases")
     print("\n  unit roles across all cases:")
     tot = sum(role_totals.values())
     for k, v in role_totals.most_common():

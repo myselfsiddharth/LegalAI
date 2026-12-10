@@ -73,12 +73,14 @@ def main() -> None:
 
     # the ladder's rungs 1 and 2, rebuilt here so the comparison is on one case set
     masked = {}
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path()):        # v3: the cleaned baseline
         r = json.loads(line)
         masked[r["doc_id"]] = r["masked_text"]
+    from src.data.mask import v3_contaminated_ids
+    excluded = v3_contaminated_ids()                   # empty outside v3
     fact_text = {c: " ".join(facts[i]["text"] for i in idx) for c, idx in by_case.items()}
 
-    cases = [c for c in by_case if c in ylab and masked.get(c, "").strip()]
+    cases = [c for c in by_case if c in ylab and masked.get(c, "").strip() and c not in excluded]
     tr = [c for c in split["train"] if c in cases]
     te = [c for c in split["test"] if c in cases]
     ytr = np.array([ylab[c] for c in tr])
@@ -184,10 +186,12 @@ def main() -> None:
           f"extracted fact text {by['extracted fact text']:.3f}, canonical atoms {ATOMS:.3f}")
     print(f"  VERDICT: {verdict}")
 
-    out = paths.EXPERIMENTS / "paper1" / f"fact_embedding_rung_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"fact_embedding_rung_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_train": len(tr), "n_test": len(te),
+        "baseline_version": paths.VERSION or "v1",
+        "excluded_contaminated_cases_corpus": len(excluded),
         "n_facts_with_embeddings": len(facts), "embedding_dim": int(X.shape[1]), "k": args.k,
         "question": "the ladder measured discretisation against DISCRETE vocabularies only. Does a "
                     "continuous fact representation -- what the intended architecture's step 2 "

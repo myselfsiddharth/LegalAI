@@ -1,7 +1,7 @@
 # LexGraph: legal AI research
 
 Instructions for any coding agent working in this repo (Claude Code, Cursor, Codex). Claude-specific
-tooling is in `CLAUDE.md`. Updated 2026-12-10.
+tooling is in `CLAUDE.md`. Updated 2026-12-10 (v3).
 
 ## What this is, and what phase it is in
 
@@ -16,23 +16,31 @@ The second track is a **research-brief tool for litigators** (`product/`). It is
 prototype, not a live product. Its full results log is `product/RESULTS.md`.
 
 ### What the research establishes (two measurements, not a working predictor)
-All leakage numbers are from the **v2 deletion** (cut at the first operative sentence, files `*_v2.json`).
-v1 cut by paragraph and left the operative order in 47% of forum final windows; its numbers (+0.111 to
-+0.181, "~128 words") are superseded and must not be quoted as findings. See `PREREG_revision.md`.
+All numbers are from **v3** (files `*_v3.json`, `*_v3concl.json`): the v2 cut (first operative
+sentence) on a **cleaned facts-only baseline** (judge/bench header, CITATOR block, reporter disposition
+lines and every opinion's order removed; the 505 cases whose old facts-only text kept a disposition
+sentence are excluded from the discretisation runs). v2 and v1 files are kept but superseded. v1 cut
+by paragraph and left the operative order in 47% of forum final windows; its numbers (+0.111 to
++0.181, "~128 words") must not be quoted as findings. See `PREREG_revision.md`.
 1. **Leakage.** The input construction used by the published state of the art (the final 512 words before
-   the deletion) beats facts-only by **+0.065 to +0.124** AUROC on four splits. TF-IDF loses significance
-   **64 to 256 words** back; a fine-tuned InLegalBERT still finds it 256 words back and loses it at 512.
-   Pre-registered sentence-role experiments (**AI-tagged**, two LLMs) say it is outcome disclosure:
-   removing disclosure sentences removes all of it on forum and about two-thirds on temporal (share
-   0.68 [0.47, 1.07]); deleting the concluding passage too gives the same split. Reasoning adds only
-   +0.008 to +0.024 after a 512-word cut. Significant in 6 of 8 decades. On ILDC (its own deletion,
-   full training set) +0.099.
-2. **Discretisation.** Projecting facts into a symbolic vocabulary costs about 0.08–0.09 AUROC. The cause
-   is discretisation itself, not the ontology: an induced vocabulary of equal granularity is not
-   distinguishable from the authored one, −0.013 [−0.063, +0.037] (v2), but nor is it shown equivalent
-   at ±0.03.
-3. **Honest ceiling.** InLegalBERT on facts only reaches 0.694 AUROC (3 seeds, s.d. 0.004). The same
-   model on the final window reaches 0.883 (v2).
+   the deletion) beats facts-only by **+0.059 to +0.121** AUROC on four splits. TF-IDF loses significance
+   **32 to 512 words** back (forum 32, corpus random 128, corpus temporal 256, land temporal 512). By the
+   tolerance rule (90% upper bound < 0.03) the margin is 64 words on corpus random and 512 on corpus
+   temporal; the land splits and ILDC do not reach it by 512. Pre-registered sentence-role experiments
+   (**AI-tagged**, two LLMs) say it is outcome disclosure: removing disclosure sentences removes all of
+   it on forum (share 1.28 [0.87, 2.30]) and about two-thirds on temporal (0.68 [0.46, 1.06]);
+   volume-matched random and adjacent deletions do not. A tagger-free lexicon learned on the other split
+   agrees. Deleting the concluding passage too: forum +0.012 n.s., corpus random +0.011 (negligible at
+   ±0.03), temporal splits +0.054 / +0.033 survive. Reasoning adds only +0.014 to +0.018 after a
+   512-word cut (ILDC +0.039). Significant in 6 of 8 decades. On ILDC (its own deletion, full training
+   set) +0.098.
+2. **Discretisation** (forum, n=813). Hard projection into a symbolic vocabulary costs 0.07–0.08 AUROC
+   against the fact text. Induced vs authored vocabulary −0.009 [−0.060, +0.039]: not distinguishable,
+   not shown equivalent at ±0.03. **Era control:** decade-only scores 0.623. Masked facts-only text
+   beats it (+0.054 [+0.025, +0.080]); extracted fact text does not (+0.007, n.s.); the symbols fall
+   below it. Soft induced basis 0.619 (temperature chosen by train CV); 66 authored elements 0.518.
+3. **Honest ceiling.** InLegalBERT on facts only: 0.694 AUROC under v2 (3 seeds, s.d. 0.004), and 0.883
+   on the final window. The v3 rerun is in `ft/experiments/*_v3*`.
 
 **Neither critique is novel.** Nigam & Deroy (2023), Watson et al. (2026), Sadowski & Chudziak (2026)
 and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, a measured

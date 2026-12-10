@@ -79,6 +79,25 @@ def score_text(txt, tr, te, ytr, yte):
     return roc_auc_score(yte, p), p, Xtr.shape[1]
 
 
+def score_decade(year, tr, te, ytr, yte):
+    """The era control (2026-12-10): one-hot decade of decision, nothing else. If a discretised
+    vocabulary scores no better than this, what it carries may be when a case was decided."""
+    decs = sorted({year[c] // 10 for c in tr})
+    idx = {d: i for i, d in enumerate(decs)}
+
+    def mat(ids):
+        X = np.zeros((len(ids), len(decs)), dtype=np.float32)
+        for i, c in enumerate(ids):
+            j = idx.get(year[c] // 10)
+            if j is not None:
+                X[i, j] = 1.0
+        return X
+
+    m = lr().fit(mat(tr), ytr)
+    p = m.predict_proba(mat(te))[:, 1]
+    return roc_auc_score(yte, p), p, len(decs)
+
+
 def paired(yte, pa, pb, n=2000):
     """Paired bootstrap over test CASES. Comparing two independent CIs would be far too weak at
     this n; resampling the same cases for both systems is what makes a difference testable."""
@@ -99,15 +118,21 @@ def main() -> None:
     args = ap.parse_args()
 
     split = json.loads((paths.SPLITS / f"{args.split}.json").read_text())
+    final = load_final()
     labels = {d: (1 if r["outcome"] == "WIN" else 0)
-              for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
+              for d, r in final.items() if r["outcome"] in ("WIN", "LOSE")}
+    year = {d: int(r["year"]) for d, r in final.items()}
 
     ont_atoms, _ont_txt = load_atoms(paths.INTERIM / "canonical_facts.jsonl")
     from src.extract.induced_vocab import out_path as induced_path
     ind_atoms, ind_txt = load_atoms(induced_path(args.split))   # v2: fit on THIS split's train
 
+    from src.data.mask import v3_contaminated_ids
+    excluded = v3_contaminated_ids()      # v3: cases whose facts came from contaminated text
+
     def both(ids):
-        return [c for c in ids if c in labels and ont_atoms.get(c) and ind_atoms.get(c)]
+        return [c for c in ids if c in labels and ont_atoms.get(c) and ind_atoms.get(c)
+                and c not in excluded]
 
     tr, te = both(split["train"]), both(split["test"])
     ytr = np.array([labels[c] for c in tr])
@@ -118,18 +143,21 @@ def main() -> None:
     t_auc, t_p, t_f = score_text(ind_txt, tr, te, ytr, yte)
     i_auc, i_p, i_f = score_atoms(ind_atoms, tr, te, ytr, yte)
     o_auc, o_p, o_f = score_atoms(ont_atoms, tr, te, ytr, yte)
+    d_auc, d_p, d_f = score_decade(year, tr, te, ytr, yte)
 
     print(f"  {'representation':30s} {'feats':>6s} {'AUROC':>7s}")
     print("  " + "-" * 46)
     print(f"  {'fact text (tf-idf)':30s} {t_f:6d} {t_auc:7.3f}")
     print(f"  {'INDUCED atoms (clustered)':30s} {i_f:6d} {i_auc:7.3f}")
     print(f"  {'ontology atoms (§6.2)':30s} {o_f:6d} {o_auc:7.3f}")
+    print(f"  {'decade only (era control)':30s} {d_f:6d} {d_auc:7.3f}")
     print(f"  {'chance':30s} {'':6s} {0.5:7.3f}")
 
     print("\n  paired bootstrap on the same test cases:")
     rows = {}
     for nm, a, b in (("text - induced", t_p, i_p), ("text - ontology", t_p, o_p),
-                     ("induced - ontology", i_p, o_p)):
+                     ("induced - ontology", i_p, o_p), ("text - decade", t_p, d_p),
+                     ("induced - decade", i_p, d_p), ("ontology - decade", o_p, d_p)):
         lo, hi, p, draws = paired(yte, a, b)
         diff = roc_auc_score(yte, a) - roc_auc_score(yte, b)
         rows[nm] = {"diff": round(float(diff), 4), "ci95": [round(lo, 4), round(hi, 4)],
@@ -149,10 +177,13 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_train": len(tr), "n_test": len(te),
+        "baseline_version": paths.VERSION or "v1",
+        "excluded_contaminated_cases_corpus": len(excluded),
         "induced_vocab_file": induced_path(args.split).name,
         "text": {"auroc": round(t_auc, 4), "features": t_f},
         "induced": {"auroc": round(i_auc, 4), "features": i_f},
         "ontology": {"auroc": round(o_auc, 4), "features": o_f},
+        "decade_only": {"auroc": round(d_auc, 4), "features": d_f},
         "paired": rows, "verdict": verdict}, indent=1))
     print(f"\n-> {out}")
 

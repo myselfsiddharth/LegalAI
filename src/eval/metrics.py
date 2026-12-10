@@ -59,6 +59,20 @@ def equivalence(draws, delta: float = EQUIV_DELTA) -> dict:
             "equivalence_bound": round(max(abs(lo), abs(hi)), 4)}
 
 
+TOLERANCE_RULE = ("the first setback offset whose one-sided 95% upper bound (the upper end of the "
+                  "90% interval) on window-minus-baseline is below delta; null = not reached")
+
+
+def tolerance_margin(sweep: list[dict], delta: float = EQUIV_DELTA) -> int | None:
+    """The leakage margin under the protocol's tolerance rule: the first offset (in words) at which
+    the setback window is shown to be no more than `delta` better than the baseline. Stricter than
+    the first non-significant offset, which only fails to show a difference."""
+    for r in sweep:
+        if r["ci90"][1] < delta:
+            return r["offset_words"]
+    return None
+
+
 def expected_calibration_error(y, prob, n_bins: int = 10):
     """ECE plus the per-bin table, so a bad number can be read rather than just quoted."""
     y, prob = np.asarray(y, dtype=float), np.asarray(prob, dtype=float)

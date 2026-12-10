@@ -103,8 +103,12 @@ def main() -> None:
     print(f"S2: {len(facts):,} facts with cached embeddings, dim {X.shape[1]}, "
           f"{len(by_case):,} cases")
 
-    tr = [c for c in split["train"] if c in by_case and c in ylab]
-    te = [c for c in split["test"] if c in by_case and c in ylab]
+    from src import paths as P
+    from src.data.mask import v3_contaminated_ids
+    v3 = P.BASE_VERSION == "v3"
+    excluded = v3_contaminated_ids()      # v3: cases whose facts came from contaminated text
+    tr = [c for c in split["train"] if c in by_case and c in ylab and c not in excluded]
+    te = [c for c in split["test"] if c in by_case and c in ylab and c not in excluded]
     ytr = np.array([ylab[c] for c in tr])
     yte = np.array([ylab[c] for c in te])
     print(f"train {len(tr):,}  test {len(te)}  test WIN {yte.mean():.3f}")
@@ -119,16 +123,24 @@ def main() -> None:
 
     results, probs, best = [], {}, None
     print("\n  temperature sweep (temp->inf is the v1 argmax):")
+    # v3 (2026-12-10): the temperature is chosen by 5-fold cross-validation on TRAIN cases. Before
+    # v3 it was the test-set best of the sweep, a selection on test.
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.pipeline import make_pipeline
     for t in args.temps:
         Atr = np.vstack([soft_histogram(X[by_case[c]], Cn, t) for c in tr])
         Ate = np.vstack([soft_histogram(X[by_case[c]], Cn, t) for c in te])
         r, pr = score(Atr, ytr, Ate, yte, f"soft_temp{t:g}")
         r["temp"] = t
+        cv = cross_val_score(make_pipeline(StandardScaler(), lr()), Atr, ytr, scoring="roc_auc",
+                             cv=StratifiedKFold(5, shuffle=True, random_state=SEED))
+        r["train_cv_auroc"] = round(float(cv.mean()), 4)
         results.append(r)
         probs[r["name"]] = pr
-        print(f"    temp={t:<4g} AUROC={r['auroc']:.3f}  mF1={r['macro_f1']:.3f}")
-        if best is None or r["auroc"] > best[0]:
-            best = (r["auroc"], t, Atr, Ate)
+        print(f"    temp={t:<4g} AUROC={r['auroc']:.3f}  train-CV={cv.mean():.3f}  mF1={r['macro_f1']:.3f}")
+        key = r["train_cv_auroc"] if v3 else r["auroc"]
+        if best is None or key > best[0]:
+            best = (key, t, Atr, Ate)
 
     print("\n  references at the same k:")
     Htr = np.vstack([hard_histogram(X[by_case[c]], Cn) for c in tr])
@@ -152,23 +164,46 @@ def main() -> None:
             d.append(roc_auc_score(yte[i], probs[a][i]) - roc_auc_score(yte[i], probs[b][i]))
         return float(np.mean(d)), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
 
-    bauroc, btemp, Atr, Ate = best
+    _, btemp, Atr, Ate = best
     bname = f"soft_temp{btemp:g}"
+    bauroc = next(r["auroc"] for r in results if r["name"] == bname)
+    # the era control on the same cases: one-hot decade only
+    final = load_final()
+    decs = sorted({int(final[c]["year"]) // 10 for c in tr})
+    di = {d: i for i, d in enumerate(decs)}
+
+    def dmat(ids):
+        M = np.zeros((len(ids), len(decs)))
+        for i, c in enumerate(ids):
+            j = di.get(int(final[c]["year"]) // 10)
+            if j is not None:
+                M[i, j] = 1.0
+        return M
+    r_dec, probs["decade_only"] = score(dmat(tr), ytr, dmat(te), yte, "decade_only")
+    results.append(r_dec)
+    print(f"    decade_only   AUROC={r_dec['auroc']:.3f}   (era control)")
     m, lo, hi = paired(bname, "hard_argmax")
     print(f"\n  {bname} - hard_argmax: {m:+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]"
           f"{'  significant' if lo > 0 else ''}")
 
-    out_npz = paths.INTERIM / f"soft_families_{args.split}.npz"
+    md, dlo, dhi = paired(bname, "decade_only")
+    print(f"  {bname} - decade_only: {md:+.4f}  95% CI [{dlo:+.4f}, {dhi:+.4f}]")
+    tag = f"_k{args.k}_v3" if v3 else ""
+    out_npz = paths.INTERIM / f"soft_families_{args.split}{tag}.npz"
     np.savez_compressed(out_npz, train_ids=np.array(tr), test_ids=np.array(te),
                         train=Atr.astype(np.float32), test=Ate.astype(np.float32),
                         centroids=C.astype(np.float32), temp=btemp, k=args.k)
     print(f"  -> {out_npz}  (S4/S5 consume this, not a recomputation)")
 
-    out = paths.EXPERIMENTS / f"s2_soft_families_{args.split}.json"
+    out = paths.EXPERIMENTS / f"s2_soft_families_{args.split}{tag}.json"
     out.write_text(json.dumps({
         "stage": "S2 soft fact families", "split": args.split, "k": args.k,
         "n_facts": len(facts), "n_train": len(tr), "n_test": len(te),
         "best_temp": btemp, "best_auroc": round(bauroc, 4),
+        "temp_selected_by": "5-fold CV on train" if v3 else "test AUROC (pre-v3)",
+        "baseline_version": P.VERSION or "v1",
+        "excluded_contaminated_cases_corpus": len(excluded),
+        "soft_minus_decade": {"mean_diff": round(md, 4), "ci95": [round(dlo, 4), round(dhi, 4)]},
         "hard_argmax_auroc": r_hard["auroc"], "emb_mean_auroc": r_mean["auroc"],
         "soft_minus_hard": {"mean_diff": round(m, 4), "ci95": [round(lo, 4), round(hi, 4)],
                             "ci_excludes_zero": lo > 0},

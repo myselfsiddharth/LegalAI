@@ -52,6 +52,27 @@ from src.eval import metrics
 from src.extract.induced_vocab import load_fact_texts
 from src.llm import client
 from v2 import paths
+from src import paths as _src_paths
+
+# v3 (2026-12-10): soft facts from canon_soft's k=345 v3 run, cleaned masked text, and the 505
+# cases whose v1 facts-only text kept a disposition sentence excluded. v1 behaviour unchanged.
+_V3 = _src_paths.BASE_VERSION == "v3"
+
+
+def _npz(split: str):
+    return paths.INTERIM / (f"soft_families_{split}_k345_v3.npz" if _V3
+                            else f"soft_families_{split}.npz")
+
+
+def _excluded() -> set[str]:
+    if not _V3:
+        return set()
+    from src.data.mask import v3_contaminated_ids
+    return v3_contaminated_ids()
+
+
+def _out(name: str):
+    return paths.EXPERIMENTS / (name.replace(".json", "_v3.json") if _V3 else name)
 from v2.element_catalogue import all_elements, load_claims
 
 SEED = 573
@@ -129,12 +150,12 @@ def main() -> None:
         S = V @ D.T                                   # facts x elements
         softel[c] = S.max(0)                          # max over facts, per element
 
-    npz = np.load(paths.INTERIM / f"soft_families_{args.split}.npz", allow_pickle=True)
+    npz = np.load(_npz(args.split), allow_pickle=True)
     s2 = {str(d): npz["train"][i] for i, d in enumerate(npz["train_ids"])}
     s2.update({str(d): npz["test"][i] for i, d in enumerate(npz["test_ids"])})
 
     masked = {}
-    for line in open(paths.MASKED):
+    for line in open(_src_paths.masked_text_path() if _V3 else paths.MASKED):
         r = json.loads(line)
         masked[r["doc_id"]] = r["masked_text"]
 
@@ -142,8 +163,10 @@ def main() -> None:
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
 
+    _ex = _excluded()
+
     def ok(c):
-        return c in ylab and c in old and c in s2 and c in softel and masked.get(c, "").strip()
+        return c not in _ex and c in ylab and c in old and c in s2 and c in softel and masked.get(c, "").strip()
     tr = [c for c in split["train"] if ok(c)]
     te = [c for c in split["test"] if ok(c)]
     ytr = np.array([ylab[c] for c in tr])
@@ -215,7 +238,7 @@ def main() -> None:
     print(f"  H2 soft elements:  {by['S4 H2 soft elements'] - by['S4 old encoding']:+.3f} "
           f"over the old encoding, and {by['S4 H2 soft elements'] - by['S2 soft facts']:+.3f} vs S2")
 
-    out = paths.EXPERIMENTS / f"why_s4_fails_{args.split}.json"
+    out = _out(f"why_s4_fails_{args.split}.json")
     out.write_text(json.dumps({"split": args.split, "n_train": len(tr), "n_test": len(te),
                                "headroom_text_minus_s2": round(head, 4),
                                "results": results, "paired": comps}, indent=1))

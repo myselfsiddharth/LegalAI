@@ -1,0 +1,573 @@
+{
+ "split": "forum_heldout",
+ "n_train": 3350,
+ "n_test": 902,
+ "reference": "Malik et al., ILDC for CJPE, ACL 2021: 34,816 Indian Supreme Court proceedings, best model 78% accuracy, human experts 94%. ILDC deletes the end sections stating the decision but retains the court's reasoning, and its best model reads the last 512 tokens.",
+ "results": [
+  {
+   "name": "order_only",
+   "n": 902,
+   "accuracy": 0.918,
+   "macro_f1": 0.9175,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.4545,
+   "macro_f1_ci95": [
+    0.8989,
+    0.9352
+   ],
+   "auroc": 0.9755,
+   "auroc_ci95": [
+    0.9665,
+    0.9836
+   ],
+   "ece": 0.2377,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 36,
+     "mean_pred": 0.1767,
+     "observed": 0.0,
+     "gap": 0.1767
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 175,
+     "mean_pred": 0.259,
+     "observed": 0.0,
+     "gap": 0.259
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 171,
+     "mean_pred": 0.3454,
+     "observed": 0.0526,
+     "gap": 0.2928
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 110,
+     "mean_pred": 0.4481,
+     "observed": 0.3273,
+     "gap": 0.1208
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 106,
+     "mean_pred": 0.5479,
+     "observed": 0.8019,
+     "gap": -0.254
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 116,
+     "mean_pred": 0.6507,
+     "observed": 0.9397,
+     "gap": -0.2889
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 112,
+     "mean_pred": 0.7464,
+     "observed": 0.9911,
+     "gap": -0.2447
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 69,
+     "mean_pred": 0.841,
+     "observed": 1.0,
+     "gap": -0.159
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 7,
+     "mean_pred": 0.9224,
+     "observed": 1.0,
+     "gap": -0.0776
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 421
+  },
+  {
+   "name": "full",
+   "n": 902,
+   "accuracy": 0.7217,
+   "macro_f1": 0.7207,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.4667,
+   "macro_f1_ci95": [
+    0.6897,
+    0.7498
+   ],
+   "auroc": 0.7876,
+   "auroc_ci95": [
+    0.7551,
+    0.8157
+   ],
+   "ece": 0.1318,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 12,
+     "mean_pred": 0.2817,
+     "observed": 0.0,
+     "gap": 0.2817
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 187,
+     "mean_pred": 0.3613,
+     "observed": 0.1283,
+     "gap": 0.233
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 282,
+     "mean_pred": 0.4475,
+     "observed": 0.3688,
+     "gap": 0.0787
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 254,
+     "mean_pred": 0.548,
+     "observed": 0.6496,
+     "gap": -0.1016
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 141,
+     "mean_pred": 0.6395,
+     "observed": 0.766,
+     "gap": -0.1264
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 26,
+     "mean_pred": 0.7271,
+     "observed": 0.9615,
+     "gap": -0.2345
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 5307
+  },
+  {
+   "name": "ildc_style",
+   "n": 902,
+   "accuracy": 0.6652,
+   "macro_f1": 0.6625,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.439,
+   "macro_f1_ci95": [
+    0.631,
+    0.6929
+   ],
+   "auroc": 0.71,
+   "auroc_ci95": [
+    0.6749,
+    0.7418
+   ],
+   "ece": 0.0839,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 4,
+     "mean_pred": 0.2722,
+     "observed": 0.0,
+     "gap": 0.2722
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 163,
+     "mean_pred": 0.3669,
+     "observed": 0.2209,
+     "gap": 0.146
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 339,
+     "mean_pred": 0.4504,
+     "observed": 0.3835,
+     "gap": 0.0669
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 251,
+     "mean_pred": 0.5476,
+     "observed": 0.6255,
+     "gap": -0.0779
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 124,
+     "mean_pred": 0.6401,
+     "observed": 0.6774,
+     "gap": -0.0373
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 21,
+     "mean_pred": 0.7188,
+     "observed": 0.9048,
+     "gap": -0.1859
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 4473
+  },
+  {
+   "name": "ildc_style_no_headnote",
+   "n": 902,
+   "accuracy": 0.6652,
+   "macro_f1": 0.6625,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.439,
+   "macro_f1_ci95": [
+    0.631,
+    0.6929
+   ],
+   "auroc": 0.71,
+   "auroc_ci95": [
+    0.6749,
+    0.7418
+   ],
+   "ece": 0.0839,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 4,
+     "mean_pred": 0.2722,
+     "observed": 0.0,
+     "gap": 0.2722
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 163,
+     "mean_pred": 0.3669,
+     "observed": 0.2209,
+     "gap": 0.146
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 339,
+     "mean_pred": 0.4504,
+     "observed": 0.3835,
+     "gap": 0.0669
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 251,
+     "mean_pred": 0.5476,
+     "observed": 0.6255,
+     "gap": -0.0779
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 124,
+     "mean_pred": 0.6401,
+     "observed": 0.6774,
+     "gap": -0.0373
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 21,
+     "mean_pred": 0.7188,
+     "observed": 0.9048,
+     "gap": -0.1859
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 4473
+  },
+  {
+   "name": "last_512_tokens",
+   "n": 902,
+   "accuracy": 0.6918,
+   "macro_f1": 0.6883,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.4213,
+   "macro_f1_ci95": [
+    0.6573,
+    0.7181
+   ],
+   "auroc": 0.752,
+   "auroc_ci95": [
+    0.72,
+    0.7819
+   ],
+   "ece": 0.1226,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 2,
+     "mean_pred": 0.284,
+     "observed": 0.0,
+     "gap": 0.284
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 108,
+     "mean_pred": 0.3688,
+     "observed": 0.1574,
+     "gap": 0.2114
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 412,
+     "mean_pred": 0.4533,
+     "observed": 0.3519,
+     "gap": 0.1014
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 268,
+     "mean_pred": 0.5443,
+     "observed": 0.6306,
+     "gap": -0.0863
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 100,
+     "mean_pred": 0.6395,
+     "observed": 0.83,
+     "gap": -0.1905
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 12,
+     "mean_pred": 0.7288,
+     "observed": 1.0,
+     "gap": -0.2712
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 508
+  },
+  {
+   "name": "masked",
+   "n": 902,
+   "accuracy": 0.6353,
+   "macro_f1": 0.6329,
+   "test_win_rate": 0.4723,
+   "pred_win_rate": 0.4468,
+   "macro_f1_ci95": [
+    0.6004,
+    0.6646
+   ],
+   "auroc": 0.6688,
+   "auroc_ci95": [
+    0.6314,
+    0.7036
+   ],
+   "ece": 0.062,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 2,
+     "mean_pred": 0.282,
+     "observed": 0.0,
+     "gap": 0.282
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 128,
+     "mean_pred": 0.368,
+     "observed": 0.2734,
+     "gap": 0.0945
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 369,
+     "mean_pred": 0.4504,
+     "observed": 0.3821,
+     "gap": 0.0683
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 275,
+     "mean_pred": 0.5447,
+     "observed": 0.5927,
+     "gap": -0.048
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 121,
+     "mean_pred": 0.6376,
+     "observed": 0.6612,
+     "gap": -0.0236
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 7,
+     "mean_pred": 0.7132,
+     "observed": 1.0,
+     "gap": -0.2868
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 0,
+     "mean_pred": null,
+     "observed": null
+    }
+   ],
+   "n_features": 50000,
+   "mean_words": 2400
+  }
+ ],
+ "paired": {
+  "ildc_style - masked": {
+   "mean_diff": 0.0413,
+   "ci95": [
+    0.0288,
+    0.0538
+   ],
+   "ci_excludes_zero": true
+  },
+  "ildc_style_no_headnote - masked": {
+   "mean_diff": 0.0413,
+   "ci95": [
+    0.0288,
+    0.0538
+   ],
+   "ci_excludes_zero": true
+  },
+  "last_512_tokens - masked": {
+   "mean_diff": 0.0837,
+   "ci95": [
+    0.0546,
+    0.1108
+   ],
+   "ci_excludes_zero": true
+  },
+  "full - ildc_style": {
+   "mean_diff": 0.0777,
+   "ci95": [
+    0.0684,
+    0.0873
+   ],
+   "ci_excludes_zero": true
+  }
+ }
+}

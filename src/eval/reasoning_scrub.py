@@ -126,10 +126,16 @@ def tag_window(model: str, sents: list[list[str]]) -> dict:
 
 
 def tags_path(split: str):
-    return paths.versioned(paths.EXPERIMENTS / "paper1" / f"sentence_roles_ai_{split}.jsonl")
+    base = paths.EXPERIMENTS / "paper1" / f"sentence_roles_ai_{split}.jsonl"
+    if paths.BASE_VERSION == "v3":
+        # v3 cleans the facts-only baseline and keeps the v2 cuts: the windows, and so their tags,
+        # are v2's. Scoring reads each window from its tag record, so v3 scores the v2 windows.
+        return base.with_name(f"{base.stem}_v2{base.suffix}")
+    return paths.versioned(base)
 
 
 def run_tag(split: str, limit: int, workers: int) -> None:
+    assert paths.BASE_VERSION != "v3", "v3 scores the v2 tags; tag under LEXGRAPH_VERSION=v2"
     tr, te, ylab, masked, ildc = case_set(split)
     print(f"case set: train {len(tr)}, test {len(te)}")
     cases = tr + te
@@ -225,7 +231,7 @@ def run_score(split: str) -> None:
     m1, m2 = TAGGERS
     arms = {a: {} for a in ("masked", "w0", "w1", "w0_nodisc", "w0_nodisc_both",
                             "w0_nodisc_nohold", "w0_randdel", "w0_disc_only", "w1_nodisc",
-                            "w0_reason", "w1_reason")}
+                            "w0_reason", "w1_reason", "w0_posdel")}
     removed_words, desc = {}, Counter()
     pos_roles = {"w0_last128": Counter(), "w0_rest": Counter(), "w1": Counter()}
     for c in tr + te:
@@ -271,6 +277,23 @@ def run_score(split: str) -> None:
             keep[k] = False
             gone += len(s0[k].split())
         arms["w0_randdel"][c] = join(s0, keep)
+        # the position-matched control (2026-12-10): the same volume of NON-disclosure sentences,
+        # taken nearest the disclosure sentences (ties: nearer the boundary). Disclosure sits late
+        # in the window; this deletes from the same place without deleting disclosure.
+        dpos = [k for k, d in enumerate(p0["disc_any"]) if d]
+        if dpos:
+            cand = sorted((k for k, d in enumerate(p0["disc_any"]) if not d),
+                          key=lambda k: (min(abs(k - j) for j in dpos), -k))
+        else:
+            cand = []
+        keep_p, gone = [True] * len(s0), 0
+        for k in cand:
+            if gone >= target:
+                break
+            keep_p[k] = False
+            gone += len(s0[k].split())
+        arms["w0_posdel"][c] = join(s0, keep_p)
+        desc["posdel_words_short"] += max(0, target - gone)   # too little non-disclosure text left
         # reasoning only, volume-matched per case: both truncated to the final k words
         r0 = join(s0, p0["reason"])
         r1_ = join(p1["s"], p1["reason"])
@@ -324,7 +347,8 @@ def run_score(split: str) -> None:
                  ("w0_nodisc_both", "masked"), ("w0_nodisc_nohold", "masked"),
                  ("w0_disc_only", "masked"), ("w1_nodisc", "masked"),
                  ("w0_nodisc", "w1_nodisc"), ("w0_reason", "masked"), ("w1_reason", "masked"),
-                 ("w0", "w0_nodisc"), ("w0", "w0_randdel")):
+                 ("w0", "w0_nodisc"), ("w0", "w0_randdel"),
+                 ("w0_posdel", "w0_nodisc"), ("w0_posdel", "masked"), ("w0", "w0_posdel")):
         comps[f"{a} - {b}"] = paired(a, b)
         x = comps[f"{a} - {b}"]
         print(f"  {a + ' - ' + b:28s} {x['diff']:+.4f} {x['ci95']}  90% {x['ci90']}"
@@ -368,7 +392,7 @@ def run_score(split: str) -> None:
             "n_test_subset": int(len(idx)), "n_test_region_fallback": int(len(te) - len(idx)),
             "paired": {f"{a} - {b}": pair_sub(a, b) for a, b in (
                 ("w0", "masked"), ("w0_nodisc", "masked"), ("w0_randdel", "w0_nodisc"),
-                ("w0_reason", "w1_reason"))}})
+                ("w0_posdel", "w0_nodisc"), ("w0_reason", "w1_reason"))}})
         for k, v in sens["paired"].items():
             print(f"  [operative-only n={len(idx)}] {k:24s} {v['diff']:+.4f} {v['ci95']}")
 
@@ -419,6 +443,9 @@ def run_score(split: str) -> None:
                                     "REASONING"},
         "mean_words_removed_by_scrub_test": round(float(np.mean([removed_words[c] for c in te])), 1),
         "reason_arms_empty_cases": desc["reason_empty"],
+        "posdel_words_short_total": desc["posdel_words_short"],
+        "baseline_version": paths.VERSION or "v1",
+        "windows_from": str(tags_path(split).name),
         "results": results, "paired": comps, "share_of_advantage_removed": share_res,
         "sensitivity_operative_boundary_only": sens,
         "tagger_agreement": agree, "role_word_share_by_position": roles_by_position,

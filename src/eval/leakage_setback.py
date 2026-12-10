@@ -253,6 +253,46 @@ def main() -> None:
     if clean_at is not None:
         print(f"    -> the advantage is gone once the window is set back {clean_at} words")
 
+    # ---- strata (2026-12-10): is the w0 advantage an artefact of the cut sharing the labeller's
+    # patterns? Compare cases labelled with and without the rule parser, and cut at an operative
+    # sentence versus at the region fallback. Same fitted models; each subset re-bootstrapped.
+    final = load_final()
+    bsrc = {}
+    if paths.VERSION:
+        for line in open(paths.masked_text_path()):
+            r = json.loads(line)
+            bsrc[r["doc_id"]] = r.get("v2_boundary_source", "")
+    groups = {
+        "label_source=both (rules and LLM agree)": [i for i, c in enumerate(te) if final[c]["source"] == "both"],
+        "label_source=llm (no rule-parser label)": [i for i, c in enumerate(te) if final[c]["source"] == "llm"],
+        "label_source=rules (parser only)": [i for i, c in enumerate(te) if final[c]["source"] == "rules"],
+        "label_source=conflict": [i for i, c in enumerate(te) if final[c]["source"] == "conflict"],
+    }
+    if bsrc:
+        groups["boundary=operative sentence"] = [i for i, c in enumerate(te) if bsrc.get(c) == "operative"]
+        groups["boundary=region fallback"] = [i for i, c in enumerate(te) if bsrc.get(c) == "region_fallback"]
+    strata = {}
+    for g, idx in groups.items():
+        idx = np.array(idx, dtype=int)
+        ys = yte[idx] if len(idx) else np.array([])
+        if len(idx) < 40 or len(set(ys.tolist())) < 2:
+            strata[g] = {"n_test": int(len(idx)), "note": "too few cases to estimate"}
+            continue
+        srng = np.random.default_rng(SEED)
+        d = []
+        for _ in range(2000):
+            j = idx[srng.integers(0, len(idx), len(idx))]
+            if len(set(yte[j].tolist())) < 2:
+                continue
+            d.append(roc_auc_score(yte[j], probs["w0"][j]) - roc_auc_score(yte[j], probs["masked"][j]))
+        pt = roc_auc_score(ys, probs["w0"][idx]) - roc_auc_score(ys, probs["masked"][idx])
+        strata[g] = {"n_test": int(len(idx)), "w0_minus_masked": round(float(pt), 4),
+                     "ci95": [round(float(np.percentile(d, 2.5)), 4),
+                              round(float(np.percentile(d, 97.5)), 4)],
+                     "masked_auroc": round(float(roc_auc_score(ys, probs["masked"][idx])), 4),
+                     "w0_auroc": round(float(roc_auc_score(ys, probs["w0"][idx])), 4)}
+        print(f"    [{g}] n={len(idx)}  w0-masked {pt:+.4f} {strata[g]['ci95']}")
+
     # ---- which shape did we get? ------------------------------------------------------------
     by = {r["name"]: r for r in results}
     ms = by["masked"]["auroc"]
@@ -284,7 +324,10 @@ def main() -> None:
                     "residual order text leaked into the final window?",
         "cue_audit": audit, "cue_base_rate_is": "masked -- recitals of the court below",
         "results": results, "paired": comps, "contamination_depth_sweep": sweep,
-        "advantage_gone_at_offset_words": clean_at, "verdict": verdict}, indent=1))
+        "advantage_gone_at_offset_words": clean_at, "verdict": verdict,
+        "tolerance_margin_offset_words": metrics.tolerance_margin(sweep),
+        "tolerance_rule": metrics.TOLERANCE_RULE, "baseline_version": paths.VERSION or "v1",
+        "by_stratum_w0_minus_masked": strata}, indent=1))
     print(f"\n-> {out}")
 
 

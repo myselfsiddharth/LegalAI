@@ -88,16 +88,23 @@ def one(pdf: str) -> dict | None:
         mc = mask_case({"doc_id": p.stem, "year": year, "text": text, "n_chars": len(text)})
     except Exception:
         return {"skip": "mask_failed"}
-    order_removed = mc.ildc_style_text_v2 if paths.VERSION else mc.ildc_style_text
-    if not mc.masked_text.strip() or not order_removed.strip():
+    v3 = paths.BASE_VERSION == "v3"
+    order_removed = (mc.ildc_style_text_v3 if v3 else
+                     mc.ildc_style_text_v2 if paths.VERSION else mc.ildc_style_text)
+    masked = mc.masked_text_v3 if v3 else mc.masked_text
+    if not masked.strip() or not order_removed.strip():
         return {"skip": "empty_after_mask"}
     rec = {"doc_id": p.stem, "year": year, "label": 1 if lab.initiator_outcome == "WIN" else 0,
            "tier": lab.disposition_tier, "ambiguous": lab.ambiguous,
-           "masked_text": mc.masked_text, "ildc_style_text": order_removed}
-    if paths.VERSION:       # v2: see src/data/mask.py; v1's text kept beside it
-        rec.update({"ildc_style_text_concl": mc.ildc_style_text_v2_concl,
+           "masked_text": masked, "ildc_style_text": order_removed}
+    if paths.VERSION:       # v2/v3: see src/data/mask.py; v1's text kept beside it
+        rec.update({"ildc_style_text_concl": (mc.ildc_style_text_v3_concl if v3 else
+                                              mc.ildc_style_text_v2_concl),
                     "ildc_style_text_v1": mc.ildc_style_text,
                     "v2_boundary_source": mc.v2_boundary_source})
+    if v3:
+        rec.update({"v3_header_rule": mc.v3_header_rule,
+                    "v3_dropped_disposition": len(mc.v3_dropped_disposition)})
     return rec
 
 

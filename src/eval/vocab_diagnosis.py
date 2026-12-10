@@ -51,6 +51,10 @@ def main() -> None:
     labels = {d: (1 if r["outcome"] == "WIN" else 0)
               for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
 
+    from src.data.mask import v3_contaminated_ids
+    excluded = v3_contaminated_ids()                     # empty outside v3
+    labels = {d: y for d, y in labels.items() if d not in excluded}
+
     mapped_atoms, mapped_text = defaultdict(set), defaultdict(list)
     new_atoms, new_text = defaultdict(set), defaultdict(list)
     n_mapped = n_new = 0
@@ -152,6 +156,8 @@ def main() -> None:
     path = paths.versioned(paths.EXPERIMENTS / "paper1" / f"vocab_diagnosis_{args.split}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"split": args.split, "n_mapped": n_mapped, "n_new": n_new,
+                                "baseline_version": paths.VERSION or "v1",
+                                "excluded_contaminated_cases_corpus": len(excluded),
                                 "arms": out}, indent=1))
     print(f"\n-> {path}")
 

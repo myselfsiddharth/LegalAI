@@ -1,0 +1,314 @@
+{
+ "stage": "S4 acceptance test",
+ "split": "forum_heldout",
+ "n_train": 3024,
+ "n_test": 813,
+ "n_elements": 66,
+ "gated_satisfied": 12993,
+ "gated_not_satisfied": 1481,
+ "gated_unclear": 25599,
+ "not_satisfied_share": 0.037,
+ "results": [
+  {
+   "name": "S2 soft facts",
+   "n": 813,
+   "accuracy": 0.5953,
+   "macro_f1": 0.5951,
+   "test_win_rate": 0.4711,
+   "pred_win_rate": 0.5043,
+   "macro_f1_ci95": [
+    0.5608,
+    0.6297
+   ],
+   "auroc": 0.6194,
+   "auroc_ci95": [
+    0.5807,
+    0.6582
+   ],
+   "ece": 0.0655,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 3,
+     "mean_pred": 0.0701,
+     "observed": 0.0,
+     "gap": 0.0701
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 22,
+     "mean_pred": 0.1658,
+     "observed": 0.3636,
+     "gap": -0.1978
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 65,
+     "mean_pred": 0.2537,
+     "observed": 0.3077,
+     "gap": -0.054
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 136,
+     "mean_pred": 0.351,
+     "observed": 0.3897,
+     "gap": -0.0387
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 177,
+     "mean_pred": 0.4506,
+     "observed": 0.3955,
+     "gap": 0.0551
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 154,
+     "mean_pred": 0.5466,
+     "observed": 0.526,
+     "gap": 0.0207
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 153,
+     "mean_pred": 0.6447,
+     "observed": 0.5752,
+     "gap": 0.0695
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 82,
+     "mean_pred": 0.7475,
+     "observed": 0.6098,
+     "gap": 0.1377
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 19,
+     "mean_pred": 0.8367,
+     "observed": 0.5789,
+     "gap": 0.2578
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 2,
+     "mean_pred": 0.9208,
+     "observed": 1.0,
+     "gap": -0.0792
+    }
+   ],
+   "n_features": 345
+  },
+  {
+   "name": "S4 elements",
+   "n": 813,
+   "accuracy": 0.5252,
+   "macro_f1": 0.5197,
+   "test_win_rate": 0.4711,
+   "pred_win_rate": 0.4219,
+   "macro_f1_ci95": [
+    0.4841,
+    0.5528
+   ],
+   "auroc": 0.5181,
+   "auroc_ci95": [
+    0.4795,
+    0.5565
+   ],
+   "ece": 0.0414,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 1,
+     "mean_pred": 0.0734,
+     "observed": 0.0,
+     "gap": 0.0734
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 3,
+     "mean_pred": 0.176,
+     "observed": 0.3333,
+     "gap": -0.1573
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 17,
+     "mean_pred": 0.2546,
+     "observed": 0.3529,
+     "gap": -0.0984
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 60,
+     "mean_pred": 0.3617,
+     "observed": 0.4,
+     "gap": -0.0383
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 389,
+     "mean_pred": 0.4711,
+     "observed": 0.4679,
+     "gap": 0.0033
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 243,
+     "mean_pred": 0.5437,
+     "observed": 0.4856,
+     "gap": 0.0581
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 87,
+     "mean_pred": 0.6336,
+     "observed": 0.4943,
+     "gap": 0.1393
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 7,
+     "mean_pred": 0.7402,
+     "observed": 0.7143,
+     "gap": 0.0259
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 4,
+     "mean_pred": 0.8562,
+     "observed": 0.75,
+     "gap": 0.1062
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 2,
+     "mean_pred": 0.9999,
+     "observed": 0.5,
+     "gap": 0.4999
+    }
+   ],
+   "n_features": 70
+  },
+  {
+   "name": "S2 + S4",
+   "n": 813,
+   "accuracy": 0.5756,
+   "macro_f1": 0.5753,
+   "test_win_rate": 0.4711,
+   "pred_win_rate": 0.5018,
+   "macro_f1_ci95": [
+    0.5408,
+    0.6088
+   ],
+   "auroc": 0.6055,
+   "auroc_ci95": [
+    0.5672,
+    0.6443
+   ],
+   "ece": 0.0833,
+   "reliability": [
+    {
+     "bin": "(0.0,0.1]",
+     "n": 6,
+     "mean_pred": 0.0715,
+     "observed": 0.0,
+     "gap": 0.0715
+    },
+    {
+     "bin": "(0.1,0.2]",
+     "n": 40,
+     "mean_pred": 0.1613,
+     "observed": 0.375,
+     "gap": -0.2137
+    },
+    {
+     "bin": "(0.2,0.3]",
+     "n": 76,
+     "mean_pred": 0.2529,
+     "observed": 0.3421,
+     "gap": -0.0892
+    },
+    {
+     "bin": "(0.3,0.4]",
+     "n": 136,
+     "mean_pred": 0.3509,
+     "observed": 0.3971,
+     "gap": -0.0462
+    },
+    {
+     "bin": "(0.4,0.5]",
+     "n": 147,
+     "mean_pred": 0.4491,
+     "observed": 0.4422,
+     "gap": 0.007
+    },
+    {
+     "bin": "(0.5,0.6]",
+     "n": 139,
+     "mean_pred": 0.55,
+     "observed": 0.5108,
+     "gap": 0.0392
+    },
+    {
+     "bin": "(0.6,0.7]",
+     "n": 138,
+     "mean_pred": 0.6433,
+     "observed": 0.5145,
+     "gap": 0.1288
+    },
+    {
+     "bin": "(0.7,0.8]",
+     "n": 90,
+     "mean_pred": 0.7463,
+     "observed": 0.6333,
+     "gap": 0.1129
+    },
+    {
+     "bin": "(0.8,0.9]",
+     "n": 34,
+     "mean_pred": 0.8421,
+     "observed": 0.5294,
+     "gap": 0.3127
+    },
+    {
+     "bin": "(0.9,1.0]",
+     "n": 7,
+     "mean_pred": 0.9479,
+     "observed": 0.8571,
+     "gap": 0.0907
+    }
+   ],
+   "n_features": 415
+  }
+ ],
+ "paired": {
+  "S4 elements - S2 soft facts": {
+   "mean_diff": -0.1013,
+   "ci95": [
+    -0.152,
+    -0.0482
+   ],
+   "ci_excludes_zero": false
+  },
+  "S2 + S4 - S2 soft facts": {
+   "mean_diff": -0.0139,
+   "ci95": [
+    -0.0324,
+    0.0054
+   ],
+   "ci_excludes_zero": false
+  },
+  "S2 + S4 - S4 elements": {
+   "mean_diff": 0.0874,
+   "ci95": [
+    0.0435,
+    0.1293
+   ],
+   "ci_excludes_zero": true
+  }
+ },
+ "verdict": "LOSSY: the element layer scores BELOW the facts it is derived from, the same failure mode as v1's hard canonicalisation",
+ "caveat": "outcome is a weak yardstick (v1: masked text 0.656-0.723, every structured model at or below a per-decade majority baseline). A null here means the layer adds no OUTCOME signal, not that it is legally wrong."
+}

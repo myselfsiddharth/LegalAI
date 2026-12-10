@@ -1,10 +1,16 @@
-# LexGraph: where the project stands (2026-11-19; leakage rows updated 2026-12-10)
+# LexGraph: where the project stands (2026-11-19; summary updated 2026-12-10 for v3)
 
-> **2026-12-10 update.** The first deletion cut by paragraph and left the court's operative order in
-> 47% of final windows. Every leakage number was rerun with a sentence-level cut (`*_v2.json`). The
-> leak is smaller but real, and pre-registered sentence-role tests (AI-tagged) show it is outcome
-> disclosure, not reasoning. Rows 1–4 and 7 below now give the v2 numbers. An expert-validation pack
-> for two lawyers is ready (`Data/gold/expert_pack/send/`).
+> **2026-12-10 update (v3).** The first deletion cut by paragraph and left the court's operative order in
+> 47% of final windows. Every leakage number was rerun with a sentence-level cut (`*_v2.json`), and
+> then again against a **cleaned facts-only baseline** (`*_v3.json`): the judge/bench header, the
+> CITATOR block, reporter disposition lines and every opinion's order were removed from the
+> facts-only text. The leak is smaller but real (+0.059 to +0.121 AUROC on four splits), and
+> pre-registered sentence-role tests (AI-tagged) plus a tagger-free lexicon show it is outcome
+> disclosure, not reasoning. The discretisation runs now exclude 505 cases with contaminated facts and
+> add an era (decade-only) control: on forum the fact-derived representations carry little beyond the
+> decade, and the symbolic ones fall below it. Rows below that predate this still give v1/v2 numbers;
+> the paper and `AGENTS.md` have the current ones. An expert-validation pack for two lawyers is ready
+> (`Data/gold/expert_pack/send/`).
 
 A plain summary of what exists, what it shows, and what to do next. Every number comes from a file in
 `experiments/` or `product/experiments/`. The full detail is in `writeup/LexGraph_Report.tex` (3,171 lines).

@@ -71,8 +71,10 @@ CLAUDE.local.md
 .playwright-mcp/
 .claude/*.local.*
 
-# paper revision v2 (exact-boundary deletion): large derived files, rebuilt by sol/v2_cpu.slurm
+# paper revisions v2/v3: large derived files, rebuilt by sol/v2_cpu.slurm and sol/v3_cpu.slurm
 Data/interim/masked_text_v2.jsonl
+Data/interim/masked_text_v3.jsonl
+Data/interim/corpus_wide_v3.jsonl
 Data/interim/corpus_wide_v2.jsonl
 Data/interim/corpus_wide.jsonl
 Data/interim/induced_facts*.jsonl

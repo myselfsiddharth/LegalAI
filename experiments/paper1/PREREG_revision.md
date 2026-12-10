@@ -200,3 +200,30 @@ cannot (n=698). The paper's v1 sentence "where the vocabulary fails to name a fa
 nothing" no longer holds, and the paper now says the cost is about the same either way. On temporal the
 unnamed facts' text is at 0.481, so there is nothing to lose. The direction of the conclusion (loss in
 the collapse, not in coverage) survives, and is stronger.
+
+**2026-12-10: VERSION 3, a cleaned facts-only baseline.** Written while the recorded v3 runs were queued, after a scratch smoke run of two scripts (forum setback and forum scrub, outputs not kept) had been seen; the design below was fixed before that smoke run.
+An internal hostile review found that the facts-only text itself is contaminated: the reporter's header
+(Author and Bench lines in 3,189 of 5,329 labelled cases, the CITATOR INFO block in 777) and, in some
+cases, a disposition sentence that agrees with the label (the order of an earlier opinion in a split
+bench, a concurring "I agree that this appeal must be allowed", or the reporter's closing line). v3
+keeps the v2 cuts and changes only the baselines (`LEXGRAPH_VERSION=v3`, files `*_v3`):
+- facts-only text: everything before the judgment heading is removed except the case title (the rule
+  is `mask.header_end`: the first judgment heading if it falls in the first half, else the last header
+  label line in the first 3,000 characters), and every sentence in the strong disposition forms the
+  v2 cut uses is removed, wherever it falls (`mask.strong_disposition`). The strong forms skip
+  submissions, conditionals, a lower forum's history, "disposed of" and long-gap matches; these
+  exclusions were set by reading the match list (991 sentences at first, 602 in 505 cases after).
+  Reading 40 of the final list, about four in five are this court's own disposition; the rest are
+  quoted or historical text whose loss slightly lowers the baseline.
+- order-removed text: the same header and the headnote are removed, so the text before the final
+  window (`ildc_minus512`) carries no reporter summary. The final 512 words are unchanged in 97% of
+  cases (they differ only in short judgments whose window reached the header).
+- the sentence-role scrub scores the v2 windows (the tags are the windows) against the v3 baseline.
+- the discretisation comparisons drop the 505 cases whose v1/v2 facts-only text held a disposition
+  sentence, because their facts were extracted from that text.
+Added in the same revision, specified before any v3 run: a decade-only arm (era control) in the
+ladder and the vocabulary A/B; a position-matched deletion arm (`w0_posdel`: the same volume of
+non-disclosure sentences, nearest the disclosure sentences); label-source and boundary-source strata
+of w0 − facts; a lexicon scrub with an outcome vocabulary learned on the other split
+(`lexicon_scrub`); and the margin under the protocol's tolerance rule (first offset whose upper 90%
+bound is below δ=0.03) beside the first non-significant offset. v1 and v2 files are unchanged.

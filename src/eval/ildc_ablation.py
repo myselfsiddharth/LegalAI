@@ -190,7 +190,8 @@ def facts_only(text: str) -> str:
     """
     mc = mask_case({"doc_id": "ildc", "year": 0, "text": text, "n_chars": len(text)},
                    order_already_removed=True)
-    return mc.masked_text
+    # v3: the cleaned facts-only text (header and strong disposition sentences removed)
+    return mc.masked_text_v3 if paths.BASE_VERSION == "v3" else mc.masked_text
 
 
 def main() -> None:
@@ -427,6 +428,8 @@ def main() -> None:
             if args.smoke_test else None),
         "cue_audit": audit, "contamination_depth_sweep": sweep,
         "advantage_gone_at_offset_words": clean_at,
+        "tolerance_margin_offset_words": metrics.tolerance_margin(sweep) if sweep else None,
+        "tolerance_rule": metrics.TOLERANCE_RULE, "baseline_version": paths.VERSION or "v1",
         "our_corpus_boundary_words": 128,
         "verdict_setback": verdict_setback,
         "results": results, "paired": comps}, indent=1))

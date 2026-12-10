@@ -40,6 +40,12 @@ MAXLEN = 512
 B = 2000
 
 
+def masked_arm() -> str:
+    """The facts-only arm the windows are compared with: v1's seeds for v1 and v2, whose facts-only
+    text is identical; under v3, seeds trained on the cleaned text (built by ft.data)."""
+    return "masked_v3" if v1.BASE_VERSION == "v3" else "masked"
+
+
 def arm_name(off: int) -> str:
     # v2 arms carry the version, so their cache, probabilities and results never touch v1's
     return f"sb_off{off}" + (f"_{v1.VERSION}" if v1.VERSION else "")
@@ -107,6 +113,9 @@ def build() -> None:
                 "cases": n, "chunks": {k: len(v) for k, v in rows.items()}}
         (CACHE / f"{a}_meta.json").write_text(json.dumps(meta, indent=1))
         print(f"  {a}: chunks {meta['chunks']}")
+    if masked_arm() != "masked":
+        from ft.data import build as build_masked
+        build_masked(masked_arm(), MODEL)
 
 
 def _save(arm: str, run: dict, extra: dict) -> None:
@@ -147,14 +156,16 @@ def masked_seed(seed: int, epochs: int) -> None:
 
     device = ("cuda" if torch.cuda.is_available()
               else "mps" if torch.backends.mps.is_available() else "cpu")
-    if (EXP / f"ft_masked_InLegalBERT_seed{seed}.json").exists():
-        print(f"masked seed {seed}: done already")
+    ma = masked_arm()
+    if (EXP / f"ft_{ma}_InLegalBERT_seed{seed}.json").exists():
+        print(f"{ma} seed {seed}: done already")
         return
-    print(f"[{time.strftime('%H:%M:%S')}] === masked seed {seed} (probabilities saved) ===",
+    print(f"[{time.strftime('%H:%M:%S')}] === {ma} seed {seed} (probabilities saved) ===",
           flush=True)
-    r = run_seed("masked", MODEL, seed, epochs, 16, 2e-5, device)
-    _save("masked", r, {"epochs": epochs, "device": device,
-                        "note": "re-run of the seed whose probabilities were not saved"})
+    r = run_seed(ma, MODEL, seed, epochs, 16, 2e-5, device)
+    _save(ma, r, {"epochs": epochs, "device": device,
+                  "note": ("v3 cleaned facts-only text" if ma != "masked" else
+                           "re-run of the seed whose probabilities were not saved")})
 
 
 def _probs(arm: str) -> dict[str, np.ndarray]:
@@ -175,7 +186,8 @@ def compare() -> None:
 
     _, ylab, where = case_set()
     test = sorted(c for c, p in where.items() if p == "test")
-    arms = {"masked": _probs("masked")}
+    ma = masked_arm()
+    arms = {ma: _probs(ma)}
     for off in sorted(OFFSETS):
         arms[arm_name(off)] = _probs(arm_name(off))
     have = {a: v for a, v in arms.items() if v[0]}
@@ -191,7 +203,7 @@ def compare() -> None:
 
     res = {a: {"auroc": round(auc(P[a]), 4), "seeds": have[a][1]} for a in P}
     paired = {}
-    pairs = [(a, "masked") for a in P if a != "masked"]
+    pairs = [(a, ma) for a in P if a != ma]
     if arm_name(0) in P:
         pairs += [(arm_name(0), a) for a in P if a.startswith("sb_") and a != arm_name(0)]
     for a, b in pairs:
@@ -204,7 +216,8 @@ def compare() -> None:
                                 **equivalence(d)}
     out = {"model": MODEL, "split": "forum_heldout", "n_test_common": len(common),
            "window_words": WINDOW, "bootstrap": B,
-           "note": "masked = mean of saved facts-only seeds; each sb_offK = 512-word window ending "
+           "facts_only_arm": ma,
+           "note": f"{ma} = mean of saved facts-only seeds; each sb_offK = 512-word window ending "
                    "K words before the deletion boundary (sb_off512 is w1)",
            "results": res, "paired": paired}
     v1.versioned(EXP / "ft_setback_summary.json").write_text(json.dumps(out, indent=1))
