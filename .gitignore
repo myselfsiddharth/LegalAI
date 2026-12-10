@@ -70,3 +70,15 @@ CLAUDE.local.md
 .claude/settings.local.json
 .playwright-mcp/
 .claude/*.local.*
+
+# paper revision v2 (exact-boundary deletion): large derived files, rebuilt by sol/v2_cpu.slurm
+Data/interim/masked_text_v2.jsonl
+Data/interim/corpus_wide_v2.jsonl
+Data/interim/corpus_wide.jsonl
+Data/interim/induced_facts*.jsonl
+# expert pack answer keys must never be sent; the pack itself holds public judgment text
+Data/gold/expert_pack/
+
+# The anonymous submission lives in the private release repo (myselfsiddharth/verdict-before-verdict),
+# never in this public repo: double-blind review and the no-preprint rule.
+paper/

@@ -40,6 +40,25 @@ def bootstrap_ci(y, pred, metric, n: int = 1000, seed: int = 573):
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
+EQUIV_DELTA = 0.03     # AUROC; fixed in experiments/paper1/PREREG_revision.md before any run
+
+
+def equivalence(draws, delta: float = EQUIV_DELTA) -> dict:
+    """TOST at alpha=0.05 from paired-bootstrap draws of a difference.
+
+    Takes the SAME draws a script already uses for its 95% interval, so adding this never moves an
+    existing interval. Equivalence at `delta` holds when the 90% percentile interval lies inside
+    (-delta, +delta). `equivalence_bound` is the smallest margin the data support,
+    max(|lo90|, |hi90|), so a reader can apply their own. Non-significance alone is not
+    equivalence: a wide interval is neither.
+    """
+    d = np.asarray(draws, dtype=float)
+    lo, hi = float(np.percentile(d, 5)), float(np.percentile(d, 95))
+    return {"ci90": [round(lo, 4), round(hi, 4)], "delta": delta,
+            "equivalent_at_delta": bool(-delta < lo and hi < delta),
+            "equivalence_bound": round(max(abs(lo), abs(hi)), 4)}
+
+
 def expected_calibration_error(y, prob, n_bins: int = 10):
     """ECE plus the per-bin table, so a bad number can be read rather than just quoted."""
     y, prob = np.asarray(y, dtype=float), np.asarray(prob, dtype=float)

@@ -59,7 +59,7 @@ from src.data.labels import label_by_rules
 from src.data.mask import mask_case
 from src.data.text import extract_one
 
-OUT = paths.INTERIM / "corpus_wide.jsonl"
+OUT = paths.corpus_wide_path()            # corpus_wide_v2.jsonl under LEXGRAPH_VERSION=v2
 MIN_CHARS = 500
 KEEP = {"WIN", "LOSE"}
 
@@ -88,11 +88,17 @@ def one(pdf: str) -> dict | None:
         mc = mask_case({"doc_id": p.stem, "year": year, "text": text, "n_chars": len(text)})
     except Exception:
         return {"skip": "mask_failed"}
-    if not mc.masked_text.strip() or not mc.ildc_style_text.strip():
+    order_removed = mc.ildc_style_text_v2 if paths.VERSION else mc.ildc_style_text
+    if not mc.masked_text.strip() or not order_removed.strip():
         return {"skip": "empty_after_mask"}
-    return {"doc_id": p.stem, "year": year, "label": 1 if lab.initiator_outcome == "WIN" else 0,
-            "tier": lab.disposition_tier, "ambiguous": lab.ambiguous,
-            "masked_text": mc.masked_text, "ildc_style_text": mc.ildc_style_text}
+    rec = {"doc_id": p.stem, "year": year, "label": 1 if lab.initiator_outcome == "WIN" else 0,
+           "tier": lab.disposition_tier, "ambiguous": lab.ambiguous,
+           "masked_text": mc.masked_text, "ildc_style_text": order_removed}
+    if paths.VERSION:       # v2: see src/data/mask.py; v1's text kept beside it
+        rec.update({"ildc_style_text_concl": mc.ildc_style_text_v2_concl,
+                    "ildc_style_text_v1": mc.ildc_style_text,
+                    "v2_boundary_source": mc.v2_boundary_source})
+    return rec
 
 
 def main() -> None:

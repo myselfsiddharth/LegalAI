@@ -40,6 +40,13 @@ from src import paths
 from src.llm import client
 
 OUT_PATH = paths.INTERIM / "induced_facts.jsonl"
+
+
+def out_path(split: str):
+    """v1 wrote one file whatever the split, so a temporal comparison could read clusters fit on
+    forum_heldout's training cases, which include temporal test cases. From the v2 revision on, each
+    split has its own file, fit on that split's training cases only."""
+    return paths.INTERIM / f"induced_facts_{split}.jsonl" if paths.VERSION else OUT_PATH
 SEED = 573
 
 
@@ -95,7 +102,8 @@ def main() -> None:
     names = {c: "_".join(w for w, _ in words[c].most_common(3)) or f"c{c}"
              for c in range(args.k)}
 
-    with OUT_PATH.open("w") as out:
+    dest = out_path(args.split)
+    with dest.open("w") as out:
         for f, c in zip(facts, assign):
             out.write(json.dumps({
                 "fact_id": f["fact_id"], "case_id": f["case_id"],
@@ -113,7 +121,7 @@ def main() -> None:
     for c, _n in sizes.most_common(8):
         ex = next(f["text"] for f, a in zip(facts, assign) if a == c)
         print(f"    ind.{c:03d}.{names[c][:30]:30s} n={_n:5d}  e.g. {ex[:62]}")
-    print(f"\n-> {OUT_PATH}")
+    print(f"\n-> {dest}")
 
 
 if __name__ == "__main__":

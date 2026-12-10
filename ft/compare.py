@@ -24,6 +24,13 @@ SEED0 = {"auroc": 0.7010, "acc": 0.6648, "source": "commit 63eb0c0; probabilitie
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--three-seeds", action="store_true",
+                    help="use seeds 1, 2 and the re-run of 573 (probabilities saved, Sol, 2026-11-21); "
+                         "writes ft_masked_summary_3seeds.json and leaves the two-seed file alone")
+    args = ap.parse_args()
+    seeds = (1, 2, 573) if args.three_seeds else (1, 2)
     split = json.loads((paths.SPLITS / "forum_heldout.json").read_text())
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
@@ -33,9 +40,10 @@ def main() -> None:
         if (r.get("masked_text") or "").strip():
             text[r["doc_id"]] = r["masked_text"]
 
-    ft = {s: np.load(EXP / f"probs_masked_InLegalBERT_seed{s}.npz") for s in (1, 2)}
+    ft = {s: np.load(EXP / f"probs_masked_InLegalBERT_seed{s}.npz") for s in seeds}
     te = [str(c) for c in ft[1]["case_ids"]]
-    assert list(ft[2]["case_ids"]) == list(ft[1]["case_ids"]), "seeds disagree on case order"
+    for s in seeds:
+        assert list(ft[s]["case_ids"]) == list(ft[1]["case_ids"]), "seeds disagree on case order"
     tr = [c for c in split["train"] if c in ylab and c in text]
     yte = np.array([ylab[c] for c in te]); ytr = np.array([ylab[c] for c in tr])
 
@@ -48,6 +56,7 @@ def main() -> None:
 
     probs = {s: ft[s]["probs"].astype(float) for s in ft}
     probs["mean12"] = (probs[1] + probs[2]) / 2
+    probs["mean_all"] = np.mean([probs[s] for s in seeds], axis=0)
     rng = np.random.default_rng(SEED)
     idx = [rng.integers(0, len(yte), len(yte)) for _ in range(2000)]
     idx = [i for i in idx if len(set(yte[i].tolist())) == 2]
@@ -58,8 +67,8 @@ def main() -> None:
                 "ci95": [float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))],
                 "p_le_0": float((d <= 0).mean())}
 
-    runs = {"seed0": SEED0}
-    for s in (1, 2):
+    runs = {} if args.three_seeds else {"seed0": SEED0}
+    for s in seeds:
         runs[f"seed{s}"] = {"auroc": float(roc_auc_score(yte, probs[s])),
                             "acc": float(accuracy_score(yte, probs[s] > .5))}
     au = [runs[k]["auroc"] for k in runs]; ac = [runs[k]["acc"] for k in runs]
@@ -68,10 +77,12 @@ def main() -> None:
            "finetuned_mean": {"auroc": float(np.mean(au)), "auroc_sd": float(np.std(au, ddof=1)),
                               "acc": float(np.mean(ac)), "acc_sd": float(np.std(ac, ddof=1))},
            "tfidf_refit_same_cases": tf,
-           "paired_vs_tfidf": {"seed1": paired(probs[1], p_tf), "seed2": paired(probs[2], p_tf),
-                               "mean_of_seeds_1_2": paired(probs["mean12"], p_tf)},
+           "paired_vs_tfidf": {**{f"seed{s}": paired(probs[s], p_tf) for s in seeds},
+                               "mean_of_seeds_1_2": paired(probs["mean12"], p_tf),
+                               "mean_of_saved_seeds": paired(probs["mean_all"], p_tf)},
            "preregistered_boundary": 0.69}
-    (EXP / "ft_masked_summary.json").write_text(json.dumps(out, indent=1))
+    name = "ft_masked_summary_3seeds.json" if args.three_seeds else "ft_masked_summary.json"
+    (EXP / name).write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 
 

@@ -27,6 +27,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 from src import paths
+from src.eval import metrics
 from src.data.label_merge import load_final
 
 SEED = 573
@@ -89,7 +90,7 @@ def paired(yte, pa, pb, n=2000):
             continue
         d.append(roc_auc_score(yte[i], pa[i]) - roc_auc_score(yte[i], pb[i]))
     return (float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5)),
-            float(np.mean([x <= 0 for x in d])))
+            float(np.mean([x <= 0 for x in d])), d)
 
 
 def main() -> None:
@@ -102,7 +103,8 @@ def main() -> None:
               for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
 
     ont_atoms, _ont_txt = load_atoms(paths.INTERIM / "canonical_facts.jsonl")
-    ind_atoms, ind_txt = load_atoms(paths.INTERIM / "induced_facts.jsonl")
+    from src.extract.induced_vocab import out_path as induced_path
+    ind_atoms, ind_txt = load_atoms(induced_path(args.split))   # v2: fit on THIS split's train
 
     def both(ids):
         return [c for c in ids if c in labels and ont_atoms.get(c) and ind_atoms.get(c)]
@@ -128,10 +130,10 @@ def main() -> None:
     rows = {}
     for nm, a, b in (("text - induced", t_p, i_p), ("text - ontology", t_p, o_p),
                      ("induced - ontology", i_p, o_p)):
-        lo, hi, p = paired(yte, a, b)
+        lo, hi, p, draws = paired(yte, a, b)
         diff = roc_auc_score(yte, a) - roc_auc_score(yte, b)
         rows[nm] = {"diff": round(float(diff), 4), "ci95": [round(lo, 4), round(hi, 4)],
-                    "p_le_0": round(p, 4)}
+                    "p_le_0": round(p, 4), **metrics.equivalence(draws)}
         print(f"    {nm:20s} {diff:+.3f}  95% CI [{lo:+.3f}, {hi:+.3f}]  P(<=0) = {p:.3f}")
 
     if i_auc - o_auc > 0.04:
@@ -143,10 +145,11 @@ def main() -> None:
         verdict = "induced and ontology behave alike and both track the text; loss is elsewhere"
     print(f"\n  reading: {verdict}")
 
-    out = paths.EXPERIMENTS / "paper1" / f"vocab_ab_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"vocab_ab_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_train": len(tr), "n_test": len(te),
+        "induced_vocab_file": induced_path(args.split).name,
         "text": {"auroc": round(t_auc, 4), "features": t_f},
         "induced": {"auroc": round(i_auc, 4), "features": i_f},
         "ontology": {"auroc": round(o_auc, 4), "features": o_f},

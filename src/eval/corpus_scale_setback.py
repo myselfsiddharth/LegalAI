@@ -53,7 +53,7 @@ from src.eval.leakage_setback import cues_in, scrub_cues, window_at
 SEED = 573
 WINDOW = 512
 N_WINDOWS = 4
-SRC = paths.INTERIM / "corpus_wide.jsonl"
+SRC = paths.corpus_wide_path()
 
 
 def lr():
@@ -69,6 +69,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=("temporal", "random"), default="temporal")
     ap.add_argument("--max-train", type=int, default=0, help="0 = use all")
+    ap.add_argument("--out-tag", default="",
+                    help="suffix for the result file, so a variant run never overwrites the "
+                         "result the paper cites")
     args = ap.parse_args()
 
     if not SRC.exists():
@@ -79,9 +82,10 @@ def main() -> None:
     for i in range(N_WINDOWS):
         arms[f"w{i}"] = {}
     arms["w0_scrubbed"], arms["ildc_minus128"] = {}, {}
+    arms["ildc_minus256"], arms["ildc_minus512"] = {}, {}   # deeper, conservative cuts
     meta = {}
     for r in rows:
-        d, t = r["doc_id"], r["ildc_style_text"]
+        d, t = r["doc_id"], r[paths.ildc_field()]
         arms["masked"][d] = r["masked_text"]
         arms["ildc_style"][d] = t
         for i in range(N_WINDOWS):
@@ -89,6 +93,8 @@ def main() -> None:
         arms["w0_scrubbed"][d] = scrub_cues(arms["w0"][d])
         w = t.split()
         arms["ildc_minus128"][d] = " ".join(w[:-128]) if len(w) > 178 else ""
+        for cut in (256, 512):
+            arms[f"ildc_minus{cut}"][d] = " ".join(w[:-cut]) if len(w) > cut + 50 else ""
         meta[d] = {"year": r["year"], "label": r["label"]}
 
     usable = [d for d in meta if all(arms[a].get(d, "").strip() for a in arms)]
@@ -123,7 +129,8 @@ def main() -> None:
         print(f"    {name:12s} {a['cases_with_cue']:5d}/{len(te)} = {a['rate']:.3f}{tag}")
 
     results, probs = [], {}
-    order = ["masked", "w0", "w1", "w2", "w3", "w0_scrubbed", "ildc_style", "ildc_minus128"]
+    order = ["masked", "w0", "w1", "w2", "w3", "w0_scrubbed", "ildc_style", "ildc_minus128",
+             "ildc_minus256", "ildc_minus512"]
     print()
     for name in order:
         t = arms[name]
@@ -137,6 +144,8 @@ def main() -> None:
         print(f"  {name:14s} acc={r['accuracy']:.3f}  mF1={r['macro_f1']:.3f}  "
               f"AUROC={r['auroc']:.3f}  ({r['mean_words']:,} words)")
 
+    draws = {}     # the bootstrap draws behind each interval, for the equivalence test
+
     def paired(a, b, n_boot=2000, idx=None):
         ii = np.arange(len(yte)) if idx is None else np.asarray(idx)
         rng = np.random.default_rng(SEED)
@@ -146,6 +155,8 @@ def main() -> None:
             if len(set(yte[s].tolist())) < 2:
                 continue
             d.append(roc_auc_score(yte[s], probs[a][s]) - roc_auc_score(yte[s], probs[b][s]))
+        if idx is None:
+            draws[(a, b)] = d
         return float(np.mean(d)), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
 
     print("\n  paired bootstrap:")
@@ -153,10 +164,11 @@ def main() -> None:
     for a, b in (("w0", "masked"), ("w1", "masked"), ("w2", "masked"), ("w3", "masked"),
                  ("w0_scrubbed", "masked"), ("w0", "w1"),
                  ("ildc_style", "masked"), ("ildc_minus128", "masked"),
+                 ("ildc_minus256", "masked"), ("ildc_minus512", "masked"),
                  ("ildc_style", "ildc_minus128")):
         m, lo, hi = paired(a, b)
         comps[f"{a} - {b}"] = {"mean_diff": round(m, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                               "ci_excludes_zero": lo > 0}
+                               "ci_excludes_zero": lo > 0, **metrics.equivalence(draws[(a, b)])}
         print(f"    {a + ' - ' + b:26s} {m:+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
 
@@ -175,7 +187,8 @@ def main() -> None:
         dd, lo, hi = paired(f"off{off}", "masked")
         sweep.append({"offset_words": off, "auroc": round(au, 4), "cue_rate": round(cue, 4),
                       "vs_masked": round(dd, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                      "ci_excludes_zero": lo > 0})
+                      "ci_excludes_zero": lo > 0,
+                      **metrics.equivalence(draws[(f"off{off}", "masked")])})
         print(f"    offset {off:4d}  AUROC={au:.3f}  cue={cue:.3f}  "
               f"vs masked {dd:+.4f} [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
@@ -207,7 +220,7 @@ def main() -> None:
           + f"   (masked={ms:.3f})")
     print(f"  VERDICT: {verdict}")
 
-    out = paths.EXPERIMENTS / "paper1" / f"corpus_scale_setback_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"corpus_scale_setback_{args.split}{'_' + args.out_tag if args.out_tag else ''}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_rows_built": len(rows), "n_usable": len(usable),

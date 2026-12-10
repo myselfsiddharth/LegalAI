@@ -83,7 +83,7 @@ def main() -> None:
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
     masked = {}
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path()):
         r = json.loads(line)
         masked[r["doc_id"]] = r["masked_text"]
 
@@ -155,6 +155,8 @@ def main() -> None:
         print(f"  {name:18s} acc={r['accuracy']:.3f}  mF1={r['macro_f1']:.3f}  "
               f"AUROC={r['auroc']:.3f}  ({r['mean_words']:,} words)")
 
+    draws = {}     # the bootstrap draws behind each interval, for the equivalence test
+
     def paired(a, b, n_boot=2000):
         rng = np.random.default_rng(SEED)
         d = []
@@ -163,6 +165,7 @@ def main() -> None:
             if len(set(yte[i].tolist())) < 2:
                 continue
             d.append(roc_auc_score(yte[i], probs[a][i]) - roc_auc_score(yte[i], probs[b][i]))
+        draws[(a, b)] = d
         return float(np.mean(d)), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
 
     print("\n  paired bootstrap (positive = `masked` is higher, i.e. removing it cost signal):")
@@ -170,14 +173,16 @@ def main() -> None:
     for b in ("masked_strict", "masked_minus128", "masked_minus512"):
         m, lo, hi = paired("masked", b)
         comps[f"masked - {b}"] = {"mean_diff": round(m, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                                  "ci_excludes_zero": lo > 0}
+                                  "ci_excludes_zero": lo > 0,
+                                  **metrics.equivalence(draws[("masked", b)])}
         print(f"    masked - {b:18s} {m:+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]"
               f"{'  SIGNIFICANT' if lo > 0 else ''}")
 
     mw, mlo, mhi = paired("masked_w0", "masked_w1")
     comps["masked_w0 - masked_w1"] = {"mean_diff": round(mw, 4),
                                       "ci95": [round(mlo, 4), round(mhi, 4)],
-                                      "ci_excludes_zero": mlo > 0}
+                                      "ci_excludes_zero": mlo > 0,
+                                      **metrics.equivalence(draws[("masked_w0", "masked_w1")])}
     print(f"\n  volume-controlled (both arms exactly 512 words -- positional, not volume):")
     print(f"    masked_w0 - masked_w1      {mw:+.4f}  95% CI [{mlo:+.4f}, {mhi:+.4f}]"
           f"{'  SIGNIFICANT -> masked tail is enriched' if mlo > 0 else '  not significant -> masked tail is NOT enriched'}")
@@ -193,7 +198,7 @@ def main() -> None:
                "labels.py over-matching recitals rather than dispositions mask.py missed")
     print(f"\n  VERDICT: {verdict}")
 
-    out = paths.EXPERIMENTS / "paper1" / f"masked_integrity_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"masked_integrity_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_train": len(tr), "n_test": len(te),

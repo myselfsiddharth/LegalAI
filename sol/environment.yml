@@ -8,3 +8,8 @@ dependencies:
   - pip
   - pip:
       - transformers==4.46.3
+      # added 2026-11-20 for the paper's runs (ft/setback.py, src/eval/*): installed with pip
+      - scikit-learn==1.5.2
+      - pandas
+      - pyarrow
+      - rich

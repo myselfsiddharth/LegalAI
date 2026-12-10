@@ -117,10 +117,10 @@ def main() -> None:
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
 
     masked, ildc = {}, {}
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path()):
         r = json.loads(line)
         masked[r["doc_id"]] = r["masked_text"]
-        ildc[r["doc_id"]] = r["ildc_style_text"]
+        ildc[r["doc_id"]] = r[paths.ildc_field()]
 
     arms: dict[str, dict[str, str]] = {"masked": masked}
     for i in range(N_WINDOWS):
@@ -187,6 +187,8 @@ def main() -> None:
         print(f"  {name:14s} acc={r['accuracy']:.3f}  mF1={r['macro_f1']:.3f}  "
               f"AUROC={r['auroc']:.3f}  ({r['mean_words']:,} words)")
 
+    draws = {}     # the bootstrap draws behind each interval, for the equivalence test
+
     def paired(a, b, n_boot=2000):
         rng = np.random.default_rng(SEED)
         d = []
@@ -195,6 +197,7 @@ def main() -> None:
             if len(set(yte[i].tolist())) < 2:
                 continue
             d.append(roc_auc_score(yte[i], probs[a][i]) - roc_auc_score(yte[i], probs[b][i]))
+        draws[(a, b)] = d
         return float(np.mean(d)), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
 
     # the same w0 model, evaluated only where no cue was detected
@@ -216,7 +219,7 @@ def main() -> None:
                  ("ildc_minus512", "masked"), ("ildc_style", "ildc_minus128")):
         m, lo, hi = paired(a, b)
         comps[f"{a} - {b}"] = {"mean_diff": round(m, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                               "ci_excludes_zero": lo > 0}
+                               "ci_excludes_zero": lo > 0, **metrics.equivalence(draws[(a, b)])}
         print(f"    {a + ' - ' + b:26s} {m:+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
 
@@ -241,7 +244,8 @@ def main() -> None:
         d, lo, hi = paired(f"off{off}", "masked")
         sweep.append({"offset_words": off, "auroc": round(float(au), 4), "cue_rate": round(cue, 4),
                       "vs_masked": round(d, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                      "ci_excludes_zero": lo > 0})
+                      "ci_excludes_zero": lo > 0,
+                      **metrics.equivalence(draws[(f"off{off}", "masked")])})
         print(f"    offset {off:4d} words  AUROC={au:.3f}  cue_rate={cue:.3f}  "
               f"vs masked {d:+.4f} [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
@@ -270,7 +274,7 @@ def main() -> None:
     print(f"    ildc_minus128 - masked  {im['mean_diff']:+.4f} {im['ci95']}"
           f"{'  STILL SIGNIFICANT -> the reasoning itself adds signal' if im['ci_excludes_zero'] else '  NOT significant -> the whole advantage was the tail'}")
 
-    out = paths.EXPERIMENTS / "paper1" / f"leakage_setback_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"leakage_setback_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "hash": split.get("hash"),

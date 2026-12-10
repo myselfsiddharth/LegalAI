@@ -49,3 +49,17 @@ The product's LLM reranker is the bar (R@10 on reachable court-cited precedents,
 lists). `train_ce.py` reports `ce` alone, `fused` (LLM score, CE as tie-break) and `rrf`, each with
 a paired bootstrap CI against the LLM reranker. A gain counts only if the CI on the `from2010` slice
 of the `pre2010` model excludes zero.
+
+## Paper runs (2026-11-20)
+
+| job | command | writes |
+|---|---|---|
+| InLegalBERT on the setback windows, 3 seeds, + facts-only seed 573 | `sbatch sol/ft_setback.slurm` | `ft/experiments/ft_sb_off*`, `probs_sb_off*`, `*_masked_*_seed573*` |
+| ILDC on all 31,912 training documents, cuts of 128/256/512 | `sbatch --export=ALL,RUN=ildc sol/cpu_setback.slurm` | `experiments/paper1/ildc_ablation_fulltrain.json` |
+| corpus-wide random split with deeper cuts | `sbatch --export=ALL,RUN=random sol/cpu_setback.slurm` | `experiments/paper1/corpus_scale_setback_random_deepcuts.json` |
+
+Inputs to copy first: `ft/` code and `ft/cache/{sb_off*,masked_*}`, every `src/**/*.py`, `Data/ildc/` (licensed;
+your own account only, never shared or committed) and `Data/interim/corpus_wide.jsonl`.
+
+**`source activate` does not take effect inside a batch job** (the job's `python` was the system one,
+without numpy). Job scripts call `$HOME/.conda/envs/lexgraph-ce/bin/python` by path.

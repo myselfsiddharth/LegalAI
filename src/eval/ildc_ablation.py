@@ -141,11 +141,11 @@ def load_substitute() -> list[dict]:
     where = {c: "train" for c in split["train"]}
     where.update({c: "test" for c in split["test"]})
     rows = []
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path()):
         r = json.loads(line)
         d = r["doc_id"]
         if d in ylab and d in where:
-            rows.append({"text": r["ildc_style_text"], "label": ylab[d],
+            rows.append({"text": r[paths.ildc_field()], "label": ylab[d],
                          "split": where[d], "name": d})
     return rows
 
@@ -200,8 +200,10 @@ def main() -> None:
                     help="exercise every code path using this project's own corpus as an "
                          "ILDC-shaped stand-in. Not a result; writes a _smoketest file.")
     ap.add_argument("--max-train", type=int, default=8000,
-                    help="cap training rows; the full 32k is unnecessary for a TF-IDF model and "
-                         "masking 32k documents is the slow part")
+                    help="cap training rows (0 = all 32k). Masking 32k documents is the slow part")
+    ap.add_argument("--out-tag", default="",
+                    help="suffix for the result file, so a variant run never overwrites the "
+                         "result the paper cites")
     args = ap.parse_args()
 
     if args.download:
@@ -219,7 +221,9 @@ def main() -> None:
             by_split.setdefault(r["split"], []).append(r)
     print(f"ILDC loaded: " + ", ".join(f"{k} {len(v):,}" for k, v in sorted(by_split.items())))
 
-    tr = by_split.get("train", [])[: args.max_train]
+    tr = by_split.get("train", [])
+    if args.max_train:
+        tr = tr[: args.max_train]
     te = by_split.get("test", [])
     if not tr or not te:
         raise SystemExit(f"need both train and test rows; got {len(tr)} / {len(te)}")
@@ -250,10 +254,17 @@ def main() -> None:
     arms["ildc_minus128"] = {
         k: [" ".join(r["text"].split()[:-128]) if len(r["text"].split()) > 178 else ""
             for r in v] for k, v in (("tr", tr), ("te", te))}
+    # deeper cuts: on ILDC the residue is still significant at 256 words, so a 128-word cut
+    # leaves contaminated text in and cannot measure the reasoning on its own
+    for cut in (256, 512):
+        arms[f"ildc_minus{cut}"] = {
+            k: [" ".join(r["text"].split()[:-cut]) if len(r["text"].split()) > cut + 50 else ""
+                for r in v] for k, v in (("tr", tr), ("te", te))}
 
     results, probs = [], {}
     scored = ("ildc_full", "ildc_last512", "ildc_first_third", "ildc_facts_only",
-              "ildc_w0", "ildc_w1", "ildc_w2", "ildc_w3", "ildc_minus128")
+              "ildc_w0", "ildc_w1", "ildc_w2", "ildc_w3", "ildc_minus128",
+              "ildc_minus256", "ildc_minus512")
     for name in scored:
         a = arms[name]
         keep_tr = [i for i, t in enumerate(a["tr"]) if t.strip()]
@@ -279,6 +290,8 @@ def main() -> None:
               f"AUROC={r['auroc']:.3f}  ({r['mean_words']:,} words, n={len(keep_te)})")
 
     # paired comparison on the cases both arms could score
+    draws = {}     # the bootstrap draws behind each interval, for the equivalence test
+
     def paired(a, b, n_boot=2000):
         ia, pa = probs[a]
         ib, pb = probs[b]
@@ -295,6 +308,7 @@ def main() -> None:
             if len(set(y[i].tolist())) < 2:
                 continue
             d.append(roc_auc_score(y[i], va[i]) - roc_auc_score(y[i], vb[i]))
+        draws[(a, b)] = d
         return (float(np.mean(d)), float(np.percentile(d, 2.5)),
                 float(np.percentile(d, 97.5)), len(common))
 
@@ -304,13 +318,15 @@ def main() -> None:
                  ("ildc_facts_only", "ildc_first_third"),
                  ("ildc_w0", "ildc_facts_only"), ("ildc_w1", "ildc_facts_only"),
                  ("ildc_w2", "ildc_facts_only"), ("ildc_w3", "ildc_facts_only"),
-                 ("ildc_minus128", "ildc_facts_only"), ("ildc_w0", "ildc_w1"),
+                 ("ildc_minus128", "ildc_facts_only"), ("ildc_minus256", "ildc_facts_only"),
+                 ("ildc_minus512", "ildc_facts_only"), ("ildc_w0", "ildc_w1"),
                  ("ildc_full", "ildc_minus128")):
         if a in probs and b in probs:
             m, lo, hi, n = paired(a, b)
             comps[f"{a} - {b}"] = {"mean_diff": round(m, 4),
                                    "ci95": [round(lo, 4), round(hi, 4)],
-                                   "ci_excludes_zero": lo > 0, "n": n}
+                                   "ci_excludes_zero": lo > 0, "n": n,
+                                   **metrics.equivalence(draws[(a, b)])}
             print(f"    {a + ' - ' + b:40s} {m:+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]  (n={n})")
 
     # ---- cue audit, against the facts-only arm as the base rate ------------------------------
@@ -357,7 +373,8 @@ def main() -> None:
             d, lo, hi, n = paired(f"off{off}", "ildc_facts_only")
             sweep.append({"offset_words": off, "auroc": round(au, 4), "cue_rate": round(cue, 4),
                           "vs_facts_only": round(d, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                          "ci_excludes_zero": lo > 0, "n": n})
+                          "ci_excludes_zero": lo > 0, "n": n,
+                          **metrics.equivalence(draws[(f"off{off}", "ildc_facts_only")])})
             print(f"    offset {off:4d} words  AUROC={au:.3f}  cue_rate={cue:.3f}  "
                   f"vs facts_only {d:+.4f} [{lo:+.4f}, {hi:+.4f}]"
                   f"{'  significant' if lo > 0 else ''}")
@@ -392,8 +409,8 @@ def main() -> None:
                       f"{c['ci95']}"
                       f"{'  significant -> the reasoning itself adds signal' if c.get('ci_excludes_zero') else '  NOT significant -> the advantage was the tail'}")
 
-    tag = "_smoketest" if args.smoke_test else ""
-    out = paths.EXPERIMENTS / "paper1" / f"ildc_ablation{tag}.json"
+    tag = "_smoketest" if args.smoke_test else (f"_{args.out_tag}" if args.out_tag else "")
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"ildc_ablation{tag}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "dataset": ("SUBSTITUTE: this project's own corpus, ILDC-shaped (smoke test)"

@@ -70,13 +70,13 @@ def main() -> None:
                                        ("masked", "ildc_style", "ildc_style_no_headnote",
                                         "last_512_tokens", "full", "order_only")}
     order_start = {}
-    for line in open(paths.INTERIM / "masked_text.jsonl"):
+    for line in open(paths.masked_text_path()):
         r = json.loads(line)
         d = r["doc_id"]
         arms["masked"][d] = r["masked_text"]
-        arms["ildc_style"][d] = r["ildc_style_text"]
+        arms["ildc_style"][d] = r[paths.ildc_field()]
         arms["ildc_style_no_headnote"][d] = r["ildc_style_no_headnote"]
-        arms["last_512_tokens"][d] = last_tokens(r["ildc_style_text"], 512)
+        arms["last_512_tokens"][d] = last_tokens(r[paths.ildc_field()], 512)
         order_start[d] = r.get("order_region_start")
     for line in open(paths.CASE_TEXT):
         r = json.loads(line)
@@ -154,7 +154,7 @@ def main() -> None:
         print(f"    adding the court's reasoning carries {100*(icn-0.5)/span:.0f}% "
               f"(HEADNOTE excluded).")
 
-    out = paths.EXPERIMENTS / "paper1" / f"reasoning_ablation_{args.split}.json"
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"reasoning_ablation_{args.split}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "n_train": len(tr), "n_test": len(te),

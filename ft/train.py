@@ -167,7 +167,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="smoke test: cap train chunks")
     args = ap.parse_args()
 
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = ("cuda" if torch.cuda.is_available()
+              else "mps" if torch.backends.mps.is_available() else "cpu")
     print(f"=== ft {args.arm} | {args.model} | device={device} ===")
     if args.arm == "last512":
         print("!! CAPABILITY CONTROL. This arm is leaky by construction (v1: ~85% of its")

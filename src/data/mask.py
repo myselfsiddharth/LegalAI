@@ -155,6 +155,22 @@ class MaskedCase:
     dropped_sentences_outcome_cue: int = 0
     headnote_dropped_chars: int = 0
     order_region_start: int | None = None
+    # ---- VERSION 2 (2026-12-09). ildc_style_text above is v1 and stays byte-identical, so every
+    # v1 result reproduces. v1 keeps or drops a whole unit by where it STARTS, so the judgment's last
+    # paragraph, which starts before the order boundary and runs past it, was kept whole, operative
+    # order included (an operative disposition sentence in 32% of forum w0 windows). v2 cuts at an
+    # exact character. See experiments/paper1/PREREG_revision.md, Deviations.
+    #   v2        deletes from the first operative disposition sentence on; the concluding passage
+    #             before it ("For the foregoing reasons ...") is KEPT. What a benchmark builder who
+    #             deletes "the decision" produces. Primary.
+    #   v2_concl  also deletes the concluding passage: cut at the order region's start (200 chars
+    #             before the last concluding formula), or at the operative sentence if earlier.
+    ildc_style_text_v2: str = ""
+    ildc_style_no_headnote_v2: str = ""
+    ildc_style_text_v2_concl: str = ""
+    v2_boundary: int | None = None
+    v2_boundary_source: str = ""              # operative | region_fallback (no operative sentence)
+    v2_operative_evidence: str = ""           # the sentence the cut starts at, for audit
 
 
 def _classify(unit: Unit, order_start: int, frac: float) -> str:
@@ -175,6 +191,75 @@ def _classify(unit: Unit, order_start: int, frac: float) -> str:
     if frac < 0.45:
         return "facts"                          # early, no reasoning markers -> narrative
     return "unclear"                            # excluded; see module docstring
+
+
+# The reporter's closing line in older judgments: "Appeal dismissed.", "Appeals allowed." Capitalised
+# and verb-final, so the labeller's patterns (which need "is/are ... allowed") miss it.
+REPORTER_LINE = re.compile(
+    r"\b(?:Civil |Criminal )?(?:Appeals?|Petitions?|Writ Petitions?|Special Leave Petitions?)"
+    r"\s+(?:partly\s+|partially\s+)?(?:allowed|dismissed|disposed of|accepted|rejected)\b")
+# The labeller's patterns need the verb right after "is/are": they miss "the appeal is accordingly
+# dismissed" and "... in this appeal, which is dismissed accordingly". Found by reading the v2
+# fallback cases (2026-12-09).
+def _operative_extra(proc: str | None = None):
+    from src.data import labels as L
+    proc = proc or L._PROC
+    adv = r"(?:(?:accordingly|hereby|therefore|thus|consequently|also|liable to be|bound to be)\s+)*"
+    return re.compile(
+        rf"\b{proc}\b{L._GAP}\b(?:is|are|stands?|shall stand|must be|deserves? to be|be)\s+{adv}"
+        rf"(?:partly\s+|partially\s+)?(?:allowed|dismissed|rejected|accepted|disposed of)\b"
+        rf"|\bwhich\s+(?:is|are|stands?)\s+{adv}(?:allowed|dismissed|disposed of)\b", re.I)
+
+
+OPERATIVE_LOOKBACK = 1500     # chars searched before the order region (see operative_start)
+_SENT_END = re.compile(r"[.?!][\"')\]]*\s+")
+_NOT_END = re.compile(r"(?:\b(?:Mr|Mrs|Ms|Dr|Smt|Shri|No|Nos|S|Ss|Sec|Art|Cl|Rs|vs|v|Ltd|Co|Pvt|"
+                      r"viz|etc|para|pp|p|J|JJ|CJ|[A-Z])|\d{1,3})$")
+
+
+def operative_start(text: str, order_start: int) -> tuple[int | None, str]:
+    """Character offset where THIS court's operative disposition begins, searching the order
+    region, and the sentence found there. None when no operative sentence is found.
+
+    Uses the labeller's own disposition patterns (tier-agnostic, so a consequential "the suit is
+    decreed / the writ petition stands dismissed" also counts), PARTIAL, REMAND, OTHER ("disposed
+    of", "withdrawn"), and the reporter's closing line. Negated verbs are skipped exactly as the
+    labeller skips them. The cut moves back to the start of the matched sentence, so "For the
+    foregoing reasons, the appeal is dismissed." is deleted whole while the sentences before it stay.
+    """
+    from src.data import labels as L
+    # The labeller's region starts 200 chars before the LAST concluding formula, which sometimes
+    # follows the order ("Accordingly, the parties shall bear their own costs."). The search
+    # therefore starts OPERATIVE_LOOKBACK chars earlier, never before 60% of the document. A cut
+    # that lands early deletes some reasoning, which can only understate leakage.
+    lo = max(int(len(text) * 0.6), order_start - OPERATIVE_LOOKBACK)
+    lo = min(lo, order_start)
+    region = text[lo:]
+    off = order_start - lo
+    hits = []
+    # Inside the order region every disposition form counts. In the look-back only the strong forms
+    # do (this court's appeal or SLP with its verb, or the reporter's line): reading the look-back
+    # cuts showed an interim "application is rejected" and a quoted precedent's "petition is
+    # allowed" cutting away real reasoning.
+    strong = (L.ALLOWED_T1, L.DISMISSED_T1, REPORTER_LINE, _operative_extra(L._PROC_T1))
+    every = (L.ALLOWED, L.DISMISSED, L.PARTIAL, L.REMAND, L.OTHER, REPORTER_LINE, _operative_extra())
+    for rx in every + strong:
+        for m in rx.finditer(region):
+            if m.start() < off and rx not in strong:
+                continue
+            if rx is not REPORTER_LINE and L._negated(region, m):
+                continue
+            hits.append(m.start())
+            break
+    if not hits:
+        return None, ""
+    p = min(hits)
+    start = 0
+    for m in _SENT_END.finditer(region, 0, p):
+        if not _NOT_END.search(region[max(0, m.start() - 6):m.start()]):
+            start = m.end()
+    ev = region[start:start + 240].replace("\n", " ")
+    return lo + start, ev
 
 
 def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
@@ -215,6 +300,13 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
 
     ildc_keep: list[str] = []
     ildc_keep_nh: list[str] = []
+    # v2 boundaries (see the field comments on MaskedCase)
+    op_at, op_ev = operative_start(text, order_start)
+    b_v2 = op_at if op_at is not None else order_start
+    b_concl = min(order_start, op_at) if op_at is not None else order_start
+    keep_v2: list[str] = []
+    keep_v2_nh: list[str] = []
+    keep_concl: list[str] = []
     for u in units:
         frac = u.start / max(1, n)
         role = _classify(u, order_start, frac)
@@ -232,8 +324,21 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
         in_headnote = head_lo is not None and u.start < head_hi and u.end > head_lo
         if role in ILDC_STYLE_ROLES:
             ildc_keep.append(u.text)
+
         if role in ILDC_STYLE_NO_HEADNOTE_ROLES and not in_headnote:
             ildc_keep_nh.append(u.text)
+        # v2: exact character cuts. Roles do not matter here: before the order region every unit
+        # is in ILDC_STYLE_ROLES, and a unit that starts inside the region keeps only what precedes
+        # the boundary (nothing, when the boundary is the region start).
+        for b, sink in ((b_v2, keep_v2), (b_concl, keep_concl)):
+            if u.start < b:
+                part = u.text[:b - u.start]
+                if part.strip():
+                    sink.append(part)
+        if u.start < b_v2 and not in_headnote and role != "headnote":
+            part = u.text[:b_v2 - u.start]
+            if part.strip():
+                keep_v2_nh.append(part)
 
         if role not in KEEP_ROLES:
             continue
@@ -256,6 +361,12 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
         masked_text=masked,
         ildc_style_text="\n".join(ildc_keep),
         ildc_style_no_headnote="\n".join(ildc_keep_nh),
+        ildc_style_text_v2="\n".join(keep_v2),
+        ildc_style_no_headnote_v2="\n".join(keep_v2_nh),
+        ildc_style_text_v2_concl="\n".join(keep_concl),
+        v2_boundary=b_v2,
+        v2_boundary_source="operative" if op_at is not None else "region_fallback",
+        v2_operative_evidence=op_ev,
         prior_court_text="\n".join(prior_bits),
         n_chars_original=n, n_chars_masked=len(masked),
         kept_spans=[[lo, hi] for lo, hi, _ in kept],
@@ -266,8 +377,25 @@ def mask_case(rec: dict, order_already_removed: bool = False) -> MaskedCase:
     )
 
 
+def versioned_record(d: dict) -> dict:
+    """v1 file: exactly the v1 schema. v2 file: `ildc_style_text` IS the v2 primary, so every reader
+    switches by file alone; v1's text is kept beside it as `ildc_style_text_v1`."""
+    v2 = {k: d.pop(k) for k in ("ildc_style_text_v2", "ildc_style_no_headnote_v2",
+                                "ildc_style_text_v2_concl", "v2_boundary", "v2_boundary_source",
+                                "v2_operative_evidence")}
+    if not paths.VERSION:
+        return d
+    d["ildc_style_text_v1"] = d["ildc_style_text"]
+    d["ildc_style_text"] = v2["ildc_style_text_v2"]
+    d["ildc_style_no_headnote_v1"] = d["ildc_style_no_headnote"]
+    d["ildc_style_no_headnote"] = v2["ildc_style_no_headnote_v2"]
+    d["ildc_style_text_concl"] = v2["ildc_style_text_v2_concl"]
+    d.update({k: v2[k] for k in ("v2_boundary", "v2_boundary_source", "v2_operative_evidence")})
+    return d
+
+
 def main() -> None:
-    out_path = paths.INTERIM / "masked_text.jsonl"
+    out_path = paths.masked_text_path()       # masked_text_v2.jsonl under LEXGRAPH_VERSION=v2
     role_totals, stats = Counter(), Counter()
     ratios = []
     n_cases = 0
@@ -278,7 +406,7 @@ def main() -> None:
                 stats["skipped_no_text"] += 1
                 continue
             mc = mask_case(rec)
-            out.write(json.dumps(asdict(mc)) + "\n")
+            out.write(json.dumps(versioned_record(asdict(mc))) + "\n")
             n_cases += 1
             for k, v in mc.role_counts.items():
                 role_totals[k] += v

@@ -149,7 +149,7 @@ def main() -> None:
             print(f"  concentrated in the {100*n_new/(n_mapped+n_new):.1f}% the vocabulary cannot")
             print(f"  name, so §6.2's refinement loop is the right fix.")
 
-    path = paths.EXPERIMENTS / "paper1" / f"vocab_diagnosis_{args.split}.json"
+    path = paths.versioned(paths.EXPERIMENTS / "paper1" / f"vocab_diagnosis_{args.split}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"split": args.split, "n_mapped": n_mapped, "n_new": n_new,
                                 "arms": out}, indent=1))
