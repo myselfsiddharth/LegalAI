@@ -32,10 +32,12 @@ MAXLEN = 512
 
 
 def load_arm(arm: str) -> dict[str, str]:
-    # masked_v3 (2026-12-10): the v3 cleaned facts-only text, from masked_text_v3.jsonl
+    # masked_v3 (2026-12-10) / masked_v4 (2026-12-29): that version's cleaned facts-only text, from
+    # masked_text_v3.jsonl / masked_text_v4.jsonl
     field = {"masked": "masked_text", "last512": "ildc_style_text",
-             "masked_v3": "masked_text"}[arm]
-    src = v1.INTERIM / ("masked_text_v3.jsonl" if arm == "masked_v3" else "masked_text.jsonl")
+             "masked_v3": "masked_text", "masked_v4": "masked_text"}[arm]
+    src = v1.INTERIM / (f"masked_text_{arm.split('_')[1]}.jsonl" if arm in ("masked_v3", "masked_v4")
+                        else "masked_text.jsonl")
     out = {}
     for line in open(src):
         r = json.loads(line)

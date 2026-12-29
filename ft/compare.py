@@ -30,9 +30,9 @@ def main() -> None:
                     help="use seeds 1, 2 and the re-run of 573 (probabilities saved, Sol, 2026-11-21); "
                          "writes ft_masked_summary_3seeds.json and leaves the two-seed file alone")
     args = ap.parse_args()
-    v3 = paths.BASE_VERSION == "v3"                    # v3: the cleaned facts-only baseline
+    v3 = paths.BASE_VERSION in ("v3", "v4")            # v3, v4: a cleaned facts-only baseline
     seeds = (573, 574, 575) if v3 else ((1, 2, 573) if args.three_seeds else (1, 2))
-    arm = "masked_v3" if v3 else "masked"
+    arm = f"masked_{paths.BASE_VERSION}" if v3 else "masked"
     split = json.loads((paths.SPLITS / "forum_heldout.json").read_text())
     ylab = {d: (1 if r["outcome"] == "WIN" else 0)
             for d, r in load_final().items() if r["outcome"] in ("WIN", "LOSE")}
@@ -86,7 +86,7 @@ def main() -> None:
                                "mean_of_saved_seeds": paired(probs["mean_all"], p_tf)},
            "facts_only_arm": arm, "baseline_version": paths.VERSION or "v1",
            "preregistered_boundary": 0.69}
-    name = ("ft_masked_summary_v3.json" if v3 else
+    name = (f"ft_masked_summary_{paths.BASE_VERSION}.json" if v3 else
             "ft_masked_summary_3seeds.json" if args.three_seeds else "ft_masked_summary.json")
     (EXP / name).write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))

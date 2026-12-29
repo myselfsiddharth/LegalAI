@@ -42,8 +42,9 @@ B = 2000
 
 def masked_arm() -> str:
     """The facts-only arm the windows are compared with: v1's seeds for v1 and v2, whose facts-only
-    text is identical; under v3, seeds trained on the cleaned text (built by ft.data)."""
-    return "masked_v3" if v1.BASE_VERSION == "v3" else "masked"
+    text is identical; under v3 and v4, seeds trained on that version's cleaned text (built by
+    ft.data). v4's cleaning removes more order sentences than v3's, so v3's seeds are not reused."""
+    return f"masked_{v1.BASE_VERSION}" if v1.BASE_VERSION in ("v3", "v4") else "masked"
 
 
 def arm_name(off: int) -> str:
@@ -164,7 +165,7 @@ def masked_seed(seed: int, epochs: int) -> None:
           flush=True)
     r = run_seed(ma, MODEL, seed, epochs, 16, 2e-5, device)
     _save(ma, r, {"epochs": epochs, "device": device,
-                  "note": ("v3 cleaned facts-only text" if ma != "masked" else
+                  "note": (f"{v1.BASE_VERSION} cleaned facts-only text" if ma != "masked" else
                            "re-run of the seed whose probabilities were not saved")})
 
 
