@@ -300,3 +300,12 @@ the v4 results were read, in response to review items, and reported as unplanned
 - The setback shape rule (cliff = w0−w1 drop larger than w1−w3 drop, w1 not above masked) is not met
   on land forum under v4 (w0−w1 0.022 < w1−w3 0.029). The paper reports this as stated, without
   changing the rule.
+- Tolerance margin rule tightened after the forum curve was seen: the margin is now the first offset
+  after which the one-sided 90% upper bound *stays* below 0.03, not the first offset where it dips
+  below. Under the original rule forum would report 64 words (bound 0.0295 at 64, then 0.038–0.040).
+  The paper states the change and reports forum as not reached.
+- `src/eval/reasoning_scrub.py --explicit-only` (post hoc, prompted by review): deletes only the
+  sentences either tagger labels EXPLICIT, with a random-deletion arm of equal volume, and writes
+  `reasoning_scrub_explicit_{split}_v4.json` without touching the pre-registered scrub file. Forum:
+  the window falls to +0.010 [−0.018, +0.038] above facts (21 words removed per case); temporal
+  +0.059 [+0.014, +0.101] (35 words). Reported in the paper as an unplanned arm.

@@ -241,7 +241,7 @@ def last_words(text: str, k: int) -> str:
     return " ".join(w[len(w) - k:]) if k > 0 else ""
 
 
-def run_score(split: str) -> None:
+def run_score(split: str, explicit: bool = False) -> None:
     tr, te, ylab, masked, ildc = case_set(split)
     tags = load_tags(split)
 
@@ -262,6 +262,13 @@ def run_score(split: str) -> None:
     arms = {a: {} for a in ("masked", "w0", "w1", "w0_nodisc", "w0_nodisc_both",
                             "w0_nodisc_nohold", "w0_randdel", "w0_disc_only", "w1_nodisc",
                             "w0_reason", "w1_reason", "w0_posdel")}
+    if explicit:
+        # POST HOC (2026-12-29, review item; not pre-registered): delete only sentences that state the
+        # outcome (EXPLICIT), keeping the evaluative IMPLICIT ones, plus a volume-matched random control.
+        # Written to a separate file; the pre-registered arms above are untouched.
+        for a in ("w0_noexpl", "w0_noexpl_both", "w0_noexpl_randdel"):
+            arms[a] = {}
+    expl_words = {}
     removed_words, desc = {}, Counter()
     pos_roles = {"w0_last128": Counter(), "w0_rest": Counter(), "w1": Counter()}
     for c in tr + te:
@@ -296,6 +303,22 @@ def run_score(split: str) -> None:
                                                 zip(p0["disc_any"], p0["hold_any"])])
         arms["w0_disc_only"][c] = join(s0, p0["disc_any"])
         arms["w1_nodisc"][c] = join(p1["s"], [not d for d in p1["disc_any"]])
+        if explicit:
+            e0 = tags[(c, "w0")]
+            ex_any = [a == "EXPLICIT" or b == "EXPLICIT" for a, b in zip(e0[m1], e0[m2])]
+            ex_both = [a == "EXPLICIT" and b == "EXPLICIT" for a, b in zip(e0[m1], e0[m2])]
+            arms["w0_noexpl"][c] = join(s0, [not d for d in ex_any])
+            arms["w0_noexpl_both"][c] = join(s0, [not d for d in ex_both])
+            tgt = sum(len(x.split()) for x, d in zip(s0, ex_any) if d)
+            expl_words[c] = tgt
+            erng = np.random.default_rng([SEED, zlib.crc32(c.encode()), 1])
+            keep_e, gone_e = [True] * len(s0), 0
+            for k in erng.permutation(len(s0)):
+                if gone_e >= tgt:
+                    break
+                keep_e[k] = False
+                gone_e += len(s0[k].split())
+            arms["w0_noexpl_randdel"][c] = join(s0, keep_e)
         # the deletion control: random whole sentences, removing the same volume per case
         target = sum(len(x.split()) for x, d in zip(s0, p0["disc_any"]) if d)
         removed_words[c] = target
@@ -383,6 +406,29 @@ def run_score(split: str) -> None:
         x = comps[f"{a} - {b}"]
         print(f"  {a + ' - ' + b:28s} {x['diff']:+.4f} {x['ci95']}  90% {x['ci90']}"
               f"{'  EQUIV' if x['equivalent_at_delta'] else ''}")
+
+    if explicit:
+        ex = {}
+        for a, b in (("w0_noexpl", "masked"), ("w0_noexpl_both", "masked"),
+                     ("w0_noexpl_randdel", "w0_noexpl"), ("w0", "w0_noexpl"),
+                     ("w0_noexpl", "w0_nodisc"), ("w0_nodisc", "masked"), ("w0", "masked")):
+            ex[f"{a} - {b}"] = paired(a, b)
+            print(f"  [explicit-only] {a + ' - ' + b:28s} {ex[f'{a} - {b}']['diff']:+.4f} "
+                  f"{ex[f'{a} - {b}']['ci95']}")
+        out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"reasoning_scrub_explicit_{split}.json")
+        out.write_text(json.dumps({
+            "WARNING": "AI ANNOTATION by two LLMs, not human. POST HOC arm (2026-12-29), not "
+                       "pre-registered: added after review to separate outcome-stating (EXPLICIT) "
+                       "from outcome-signalling (IMPLICIT) sentences.",
+            "split": split, "n_train": len(tr), "n_test": len(te),
+            "baseline_version": paths.VERSION or "v1",
+            "rule": "w0_noexpl: delete sentences either tagger calls EXPLICIT; _both: both taggers; "
+                    "_randdel: same words per case deleted at random",
+            "mean_words_removed_explicit_test": round(float(np.mean([expl_words[c] for c in te])), 1),
+            "results": [r for r in results if r["name"].startswith(("w0_noexpl", "w0", "masked"))],
+            "paired": ex}, indent=1))
+        print(f"-> {out}")
+        return
 
     # primary 4: the share of the boundary advantage that disclosure carries
     num = np.array([auc("w0", x) - auc("w0_nodisc", x) for x in boots])
@@ -490,11 +536,13 @@ def main() -> None:
     ap.add_argument("--split", default="forum_heldout")
     ap.add_argument("--limit", type=int, default=0, help="pilot: tag this many test cases only")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--explicit-only", action="store_true",
+                    help="post hoc (2026-12-29): EXPLICIT-only scrub arms, separate output file")
     args = ap.parse_args()
     if args.stage == "tag":
         run_tag(args.split, args.limit, args.workers)
     else:
-        run_score(args.split)
+        run_score(args.split, explicit=args.explicit_only)
 
 
 if __name__ == "__main__":
