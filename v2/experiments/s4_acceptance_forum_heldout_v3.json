@@ -290,7 +290,7 @@
     -0.152,
     -0.0482
    ],
-   "ci_excludes_zero": false
+   "ci_excludes_zero": true
   },
   "S2 + S4 - S2 soft facts": {
    "mean_diff": -0.0139,
@@ -307,8 +307,38 @@
     0.1293
    ],
    "ci_excludes_zero": true
+  },
+  "S4 elements (tuned C) - S2 soft facts (tuned C)": {
+   "mean_diff": -0.1003,
+   "ci95": [
+    -0.1524,
+    -0.0479
+   ],
+   "ci_excludes_zero": true
+  },
+  "S2 + S4 (tuned C) - S2 soft facts (tuned C)": {
+   "mean_diff": -0.0152,
+   "ci95": [
+    -0.0361,
+    0.0059
+   ],
+   "ci_excludes_zero": false
   }
  },
  "verdict": "LOSSY: the element layer scores BELOW the facts it is derived from, the same failure mode as v1's hard canonicalisation",
+ "tuned_C": {
+  "S2 soft facts": {
+   "tuned_C": 0.01,
+   "auroc": 0.623
+  },
+  "S4 elements": {
+   "tuned_C": 0.01,
+   "auroc": 0.5225
+  },
+  "S2 + S4": {
+   "tuned_C": 0.01,
+   "auroc": 0.6077
+  }
+ },
  "caveat": "outcome is a weak yardstick (v1: masked text 0.656-0.723, every structured model at or below a per-decade majority baseline). A null here means the layer adds no OUTCOME signal, not that it is legally wrong."
 }

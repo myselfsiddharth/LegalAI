@@ -224,7 +224,7 @@ def main() -> None:
                  ("masked text (ceiling)", "S2 soft facts")):
         m_, lo, hi = paired(a, b)
         comps[f"{a} - {b}"] = {"mean_diff": round(m_, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                               "ci_excludes_zero": lo > 0}
+                               "ci_excludes_zero": lo > 0 or hi < 0}
         print(f"    {a + ' - ' + b:48s} {m_:+.4f}  [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
 

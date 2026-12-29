@@ -134,8 +134,38 @@ def tags_path(split: str):
     return paths.versioned(base)
 
 
+def seed_v4_tags(split: str) -> None:
+    """v4 moves the cut in ~10% of cases. A v4 window whose sentences are identical to its v2
+    window keeps the v2 tag records (copied by this function, never by hand); every other window
+    is tagged afresh by the same taggers and prompt. Runs once, when the v4 tag file is absent."""
+    out = tags_path(split)
+    if out.exists():
+        return
+    _, _, _, _, ildc = case_set(split)
+    want = {}
+    for c, t in ildc.items():
+        for wname, i in WINDOWS.items():
+            want[(c, wname)] = [" ".join(x) for x in sentences(window(t, i))]
+    src = paths.EXPERIMENTS / "paper1" / f"sentence_roles_ai_{split}_v2.jsonl"
+    kept = moved = 0
+    with out.open("w") as f:
+        for line in open(src):
+            r = json.loads(line)
+            if r["tag"]["status"] != "ok":
+                continue
+            if want.get((r["case_id"], r["window"])) == r["sentences"]:
+                r["carried_from"] = "v2"
+                f.write(json.dumps(r) + "\n")
+                kept += 1
+            else:
+                moved += 1
+    print(f"v4 tags seeded from v2: {kept} records carried (window unchanged), {moved} not carried")
+
+
 def run_tag(split: str, limit: int, workers: int) -> None:
     assert paths.BASE_VERSION != "v3", "v3 scores the v2 tags; tag under LEXGRAPH_VERSION=v2"
+    if paths.BASE_VERSION == "v4":
+        seed_v4_tags(split)        # windows unchanged from v2 keep their v2 tags
     tr, te, ylab, masked, ildc = case_set(split)
     print(f"case set: train {len(tr)}, test {len(te)}")
     cases = tr + te

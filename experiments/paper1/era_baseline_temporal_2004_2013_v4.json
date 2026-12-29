@@ -1,0 +1,46 @@
+{
+  "split": "temporal_2004_2013",
+  "baseline_version": "v4",
+  "n_train": 2694,
+  "n_test": 718,
+  "test_decades": [
+    "2010",
+    "2020"
+  ],
+  "auroc": {
+    "decade": 0.5,
+    "masked": 0.5713,
+    "w0": 0.6612
+  },
+  "paired": {
+    "masked - decade": {
+      "diff": 0.0713,
+      "ci95": [
+        0.0283,
+        0.1135
+      ],
+      "ci90": [
+        0.0351,
+        0.1059
+      ],
+      "delta": 0.03,
+      "equivalent_at_delta": false,
+      "equivalence_bound": 0.1059
+    },
+    "w0 - decade": {
+      "diff": 0.1612,
+      "ci95": [
+        0.1201,
+        0.2019
+      ],
+      "ci90": [
+        0.1265,
+        0.1944
+      ],
+      "delta": 0.03,
+      "equivalent_at_delta": false,
+      "equivalence_bound": 0.1944
+    }
+  },
+  "note": "decade one-hot into class-balanced LR (C=0.5); identical case set to leakage_setback"
+}

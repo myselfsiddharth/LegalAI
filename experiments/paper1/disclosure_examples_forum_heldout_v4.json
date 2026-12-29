@@ -1,0 +1,89 @@
+{
+ "note": "seeded random draw (seed 573) from w0 test sentences that both AI taggers marked EXPLICIT or IMPLICIT, at most --max-words words; AI annotation, not human",
+ "split": "forum_heldout",
+ "pool_size": 614,
+ "n": 8,
+ "max_words": 40,
+ "examples": [
+  {
+   "case_id": "786487",
+   "sentence_index": 10,
+   "sentence": "The Sessions Court and the High Court have considered Dhan Bahadur's evidence with care and we see no reason to take a different view of that evidence.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "156366903",
+   "sentence_index": 3,
+   "sentence": "We are in complete agreement with the view taken by the High Court.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "858826",
+   "sentence_index": 15,
+   "sentence": "Since they have established what was required to be established by them, they are entitled to a final decree and the High Court was in error in dismissing their application in that behalf.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "358208",
+   "sentence_index": 1,
+   "sentence": "We are unable to accept this argument as correct.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "1703243",
+   "sentence_index": 22,
+   "sentence": "We therefore discharge the answer given by the High Court in respect of the question submitted by the Tribunal and record a negative answer.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "92967873",
+   "sentence_index": 13,
+   "sentence": "The High Court has exceeded in its jurisdiction in rejecting the plaint while exercising the powers under Order VII Rule 11 CPC.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "1000425",
+   "sentence_index": 3,
+   "sentence": "For the same reasons, these appeals are allowed and the orders under appeal are set aside.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "73102843",
+   "sentence_index": 12,
+   "sentence": "We find much merit in the contention advanced by the learned senior counsel & other counsel appearing on behalf of the appellants and accept the same.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "WIN"
+  }
+ ]
+}

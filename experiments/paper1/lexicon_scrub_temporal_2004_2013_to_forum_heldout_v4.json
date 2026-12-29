@@ -1,0 +1,188 @@
+{
+ "question": "does deleting sentences that use an outcome vocabulary learned on another split remove the final-window advantage, where deleting as many random words does not?",
+ "learn_split": "temporal_2004_2013",
+ "apply_split": "forum_heldout",
+ "k_per_direction": 25,
+ "min_df": 20,
+ "concentration": 2.0,
+ "n_learn_train": 2157,
+ "learn_excludes_apply_test": true,
+ "n_train": 2710,
+ "n_test": 786,
+ "baseline_version": "v4",
+ "lexicon_rule": "top 25 by LR weight each way among n-grams in >= 20 training w0 windows and >= 2.0x as many w0 as w1 windows",
+ "lexicon": [
+  "error",
+  "error in",
+  "in error",
+  "an error",
+  "erred",
+  "be sustained",
+  "error of",
+  "erroneous",
+  "in allowing",
+  "not right",
+  "sustained",
+  "are therefore",
+  "thinking that",
+  "court committed",
+  "in holding",
+  "the cancellation",
+  "unsustainable",
+  "felt that",
+  "committed an",
+  "in interfering",
+  "court erred",
+  "was clearly",
+  "impugned judgment",
+  "the reasons",
+  "and decree",
+  "was right",
+  "not find",
+  "find any",
+  "interference",
+  "find no",
+  "136 of",
+  "was rightly",
+  "we therefore",
+  "court rightly",
+  "was fully",
+  "136",
+  "this point",
+  "it necessary",
+  "the points",
+  "of redemption",
+  "unreasonable to",
+  "client",
+  "is without",
+  "for interference",
+  "any merit",
+  "therefore right",
+  "article 136",
+  "already stated",
+  "point is",
+  "different view"
+ ],
+ "mean_words_removed_test": 43.9,
+ "mean_share_sentences_removed": 0.0718,
+ "results": [
+  {
+   "name": "masked",
+   "auroc": 0.65,
+   "mean_words_test": 2655.8,
+   "share_empty_test": 0.0
+  },
+  {
+   "name": "w0",
+   "auroc": 0.6882,
+   "mean_words_test": 512.0,
+   "share_empty_test": 0.0
+  },
+  {
+   "name": "w1",
+   "auroc": 0.6657,
+   "mean_words_test": 512.0,
+   "share_empty_test": 0.0
+  },
+  {
+   "name": "w0_lexscrub",
+   "auroc": 0.6437,
+   "mean_words_test": 468.1,
+   "share_empty_test": 0.0
+  },
+  {
+   "name": "w0_lexrand",
+   "auroc": 0.6866,
+   "mean_words_test": 452.7,
+   "share_empty_test": 0.0
+  }
+ ],
+ "paired": {
+  "w0 - masked": {
+   "diff": 0.0383,
+   "ci95": [
+    0.0104,
+    0.0666
+   ],
+   "ci90": [
+    0.0157,
+    0.0618
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0618
+  },
+  "w1 - masked": {
+   "diff": 0.0157,
+   "ci95": [
+    -0.0111,
+    0.0433
+   ],
+   "ci90": [
+    -0.0074,
+    0.0393
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0393
+  },
+  "w0_lexscrub - masked": {
+   "diff": -0.0062,
+   "ci95": [
+    -0.0351,
+    0.0222
+   ],
+   "ci90": [
+    -0.0291,
+    0.0178
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": true,
+   "equivalence_bound": 0.0291
+  },
+  "w0_lexrand - masked": {
+   "diff": 0.0366,
+   "ci95": [
+    0.0086,
+    0.0661
+   ],
+   "ci90": [
+    0.013,
+    0.0615
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0615
+  },
+  "w0_lexrand - w0_lexscrub": {
+   "diff": 0.0428,
+   "ci95": [
+    0.03,
+    0.0553
+   ],
+   "ci90": [
+    0.0323,
+    0.0532
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0532
+  },
+  "w0 - w0_lexscrub": {
+   "diff": 0.0445,
+   "ci95": [
+    0.034,
+    0.055
+   ],
+   "ci90": [
+    0.0356,
+    0.0533
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0533
+  }
+ },
+ "bootstrap": 2000,
+ "equivalence_delta": 0.03
+}

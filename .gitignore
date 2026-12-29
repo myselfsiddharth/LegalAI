@@ -71,15 +71,18 @@ CLAUDE.local.md
 .playwright-mcp/
 .claude/*.local.*
 
-# paper revisions v2/v3: large derived files, rebuilt by sol/v2_cpu.slurm and sol/v3_cpu.slurm
+# paper revisions v2-v4: large derived files (GBs), rebuilt by src/data/mask.py and src/data/corpus_wide.py
 Data/interim/masked_text_v2.jsonl
 Data/interim/masked_text_v3.jsonl
 Data/interim/corpus_wide_v3.jsonl
 Data/interim/corpus_wide_v2.jsonl
+Data/interim/masked_text_v4.jsonl
+Data/interim/corpus_wide_v4.jsonl
 Data/interim/corpus_wide.jsonl
 Data/interim/induced_facts*.jsonl
 # expert pack answer keys must never be sent; the pack itself holds public judgment text
 Data/gold/expert_pack/
+Data/gold/author_check/
 
 # The anonymous submission lives in the private release repo (myselfsiddharth/verdict-before-verdict),
 # never in this public repo: double-blind review and the no-preprint rule.

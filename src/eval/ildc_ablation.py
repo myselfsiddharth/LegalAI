@@ -191,7 +191,8 @@ def facts_only(text: str) -> str:
     mc = mask_case({"doc_id": "ildc", "year": 0, "text": text, "n_chars": len(text)},
                    order_already_removed=True)
     # v3: the cleaned facts-only text (header and strong disposition sentences removed)
-    return mc.masked_text_v3 if paths.BASE_VERSION == "v3" else mc.masked_text
+    return (mc.masked_text_v4 if paths.BASE_VERSION == "v4" else
+            mc.masked_text_v3 if paths.BASE_VERSION == "v3" else mc.masked_text)
 
 
 def main() -> None:

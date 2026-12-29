@@ -165,6 +165,27 @@ def main() -> None:
         print(f"  {name:16s} AUROC={r['auroc']:.3f}  mF1={r['macro_f1']:.3f}  "
               f"({r['n_features']:,} features)")
 
+    # 2026-12-28 (prereg): every arm refitted with C chosen by 5-fold train CV, as in disc_controls
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler as _SS
+    tuned = {}
+    for name, f in (("S2 soft facts", S), ("S4 elements", E),
+                    ("S2 + S4", lambda cs: np.hstack([S(cs), E(cs)]))):
+        Xtr, Xte = f(tr), f(te)
+        cvs = {}
+        for Cv in (0.001, 0.01, 0.1, 0.5, 1.0, 10.0, 100.0):
+            pipe = make_pipeline(_SS(), LogisticRegression(max_iter=5000, C=Cv, class_weight="balanced",
+                                                           random_state=SEED))
+            cvs[Cv] = float(cross_val_score(pipe, Xtr, ytr, scoring="roc_auc",
+                                            cv=StratifiedKFold(5, shuffle=True, random_state=SEED)).mean())
+        Cb = max(cvs, key=cvs.get)
+        pipe = make_pipeline(_SS(), LogisticRegression(max_iter=5000, C=Cb, class_weight="balanced",
+                                                       random_state=SEED)).fit(Xtr, ytr)
+        probs[name + " (tuned C)"] = pipe.predict_proba(Xte)[:, 1]
+        tuned[name] = {"tuned_C": Cb, "auroc": round(float(roc_auc_score(yte, probs[name + " (tuned C)"])), 4)}
+        print(f"  tuned C {name:16s} C={Cb:<6g} AUROC={tuned[name]['auroc']:.3f}")
+
     def paired(a, b, n_boot=2000):
         rng = np.random.default_rng(SEED)
         d = []
@@ -178,16 +199,18 @@ def main() -> None:
     print("\n  paired bootstrap:")
     comps = {}
     for a, b in (("S4 elements", "S2 soft facts"), ("S2 + S4", "S2 soft facts"),
-                 ("S2 + S4", "S4 elements")):
+                 ("S2 + S4", "S4 elements"),
+                 ("S4 elements (tuned C)", "S2 soft facts (tuned C)"),
+                 ("S2 + S4 (tuned C)", "S2 soft facts (tuned C)")):
         m, lo, hi = paired(a, b)
         comps[f"{a} - {b}"] = {"mean_diff": round(m, 4), "ci95": [round(lo, 4), round(hi, 4)],
-                               "ci_excludes_zero": lo > 0}
+                               "ci_excludes_zero": lo > 0 or hi < 0}
         print(f"    {a + ' - ' + b:34s} {m:+.4f}  [{lo:+.4f}, {hi:+.4f}]"
               f"{'  significant' if lo > 0 else ''}")
 
     e_vs_s2 = comps["S4 elements - S2 soft facts"]
     verdict = ("EARNS ITS PLACE: the element abstraction adds outcome signal over the facts it is "
-               "derived from" if e_vs_s2["ci_excludes_zero"] else
+               "derived from" if e_vs_s2["ci95"][0] > 0 else
                "LOSSY: the element layer scores BELOW the facts it is derived from, the same failure "
                "mode as v1's hard canonicalisation"
                if e_vs_s2["ci95"][1] < 0 else
@@ -201,7 +224,7 @@ def main() -> None:
         "n_train": len(tr), "n_test": len(te), "n_elements": n_el,
         "gated_satisfied": int(sat), "gated_not_satisfied": int(nsat), "gated_unclear": int(tot-sat-nsat),
         "not_satisfied_share": round(float(nsat) / max(1.0, float(tot)), 4),
-        "results": results, "paired": comps, "verdict": verdict,
+        "results": results, "paired": comps, "verdict": verdict, "tuned_C": tuned,
         "caveat": "outcome is a weak yardstick (v1: masked text 0.656-0.723, every structured model "
                   "at or below a per-decade majority baseline). A null here means the layer adds no "
                   "OUTCOME signal, not that it is legally wrong."}, indent=1))

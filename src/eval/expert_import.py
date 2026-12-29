@@ -1,6 +1,6 @@
 """Import the legal experts' returned workbooks, and score them against our labels and the AI tags.
 
-Two stages:
+Two stages (experts):
 
   python -m src.eval.expert_import load --name expertA --file returned/expertA.xlsx
       -> Data/gold/expert_annotations_expertA.jsonl   (annotator "human_expert:expertA")
@@ -19,6 +19,18 @@ intervals on proportions):
      (either tagger EXPLICIT/IMPLICIT). Also the share of w0 vs w1 passages with any expert-marked
      disclosure sentence.
   C  element verdicts: expert vs the model (model UNCLEAR == NOT_DETERMINABLE).
+
+The same pack can be answered by the paper's author when no expert is available (--role author):
+
+  python -m src.eval.expert_import load --role author --name author --file returned/author.xlsx
+      -> Data/gold/author_annotations_author.jsonl   (annotator "human_nonexpert_author:author")
+  LEXGRAPH_VERSION=v2 python -m src.eval.expert_import agree --role author
+      -> experiments/paper1/author_check_agreement_v2.json
+
+An author check is a human check, but by a non-lawyer who knows the hypotheses (while blind to our
+labels and AI tags). It is reported as exactly that, never as expert validation. Sheet B may be
+answered only in part: the pack's passage order is already shuffled, so the first N passages are a
+random subset, and every block-B statistic uses only fully answered passages.
 """
 from __future__ import annotations
 
@@ -40,8 +52,11 @@ OUTCOME_TO_LABEL = {"APPELLANT_WINS": "WIN", "APPELLANT_LOSES": "LOSE"}
 DISCLOSURE = {"EXPLICIT", "IMPLICIT"}
 
 
-def ann_path(name: str) -> Path:
-    return paths.GOLD / f"expert_annotations_{name}.jsonl"
+ROLES_OF_ANNOTATOR = {"expert": "human_expert", "author": "human_nonexpert_author"}
+
+
+def ann_path(name: str, role: str = "expert") -> Path:
+    return paths.GOLD / f"{role}_annotations_{name}.jsonl"
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> list:
@@ -68,7 +83,7 @@ def kappa(a: list, b: list) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
-def load(name: str, file: Path) -> None:
+def load(name: str, file: Path, role: str = "expert") -> None:
     from openpyxl import load_workbook
     assert name and "/" not in name, "--name must be a plain pseudonym such as expertA"
     wb = load_workbook(file, read_only=True, data_only=True)
@@ -83,7 +98,7 @@ def load(name: str, file: Path) -> None:
             d = dict(zip(head, r))
             if not any(v not in (None, "") for v in d.values()):
                 continue
-            rec = {"annotator": f"human_expert:{name}", "block": sheet[0]}
+            rec = {"annotator": f"{ROLES_OF_ANNOTATOR[role]}:{name}", "block": sheet[0]}
             rec.update({k: d.get(k) for k in ((key,) if isinstance(key, str) else key)})
             for col, allowed in choices.items():
                 v = (str(d.get(col) or "").strip().upper()) or None
@@ -97,7 +112,7 @@ def load(name: str, file: Path) -> None:
                 rec["supporting_fact_numbers"] = d.get("supporting_fact_numbers")
             rec["comment"] = d.get("comment")
             out.append(rec)
-    dest = ann_path(name)
+    dest = ann_path(name, role)
     with dest.open("w") as f:
         for rec in out:
             f.write(json.dumps(rec, default=str) + "\n")
@@ -112,9 +127,9 @@ def _key(block: str) -> list[dict]:
     return [json.loads(l) for l in open(PACK / f"KEY_block_{block}_DO_NOT_SEND.jsonl")]
 
 
-def _experts() -> dict[str, list[dict]]:
-    return {p.stem.removeprefix("expert_annotations_"): [json.loads(l) for l in open(p)]
-            for p in sorted(paths.GOLD.glob("expert_annotations_*.jsonl"))}
+def _experts(role: str = "expert") -> dict[str, list[dict]]:
+    return {p.stem.removeprefix(f"{role}_annotations_"): [json.loads(l) for l in open(p)]
+            for p in sorted(paths.GOLD.glob(f"{role}_annotations_*.jsonl"))}
 
 
 def block_a(ann: dict[str, list[dict]]) -> dict:
@@ -167,11 +182,15 @@ def block_b(ann: dict[str, list[dict]]) -> dict:
     by_expert = {}
     for name, rows in ann.items():
         got = {(r["passage"], int(r["sentence"])): r["role"] for r in rows if r["block"] == "B"}
+        done = {p for p, k in key.items()
+                if all(got.get((p, j + 1)) is not None for j in range(k["n_sentences"]))}
+        got = {pk: v for pk, v in got.items() if pk[0] in done}     # partial passages dropped
         by_expert[name] = got
-        ks = sorted(ai)
+        ks = sorted(k for k in ai if k[0] in done)
         exp = [got.get(k) for k in ks]
         disc = [None if x is None else x in DISCLOSURE for x in exp]
-        r = {"n_sentences_answered": sum(x is not None for x in exp)}
+        r = {"n_sentences_answered": sum(x is not None for x in exp),
+             "n_passages_fully_answered": len(done)}
         for m in TAGGERS:
             r[f"vs_{m}_5way"] = kappa(exp, [ai[k][m] for k in ks])
             r[f"vs_{m}_disclosure"] = kappa(disc, [ai[k][m] in DISCLOSURE for k in ks])
@@ -181,11 +200,23 @@ def block_b(ann: dict[str, list[dict]]) -> dict:
         r["scrub_rule_recall_of_expert_disclosure"] = prop(tp, sum(1 for d in disc if d))
         r["scrub_rule_precision"] = prop(tp, sum(1 for d, a in zip(disc, ai_rule)
                                                  if a and d is not None))
+        hits = {}
         for w in ("w0", "w1"):
-            ps = [p for p, k in key.items() if k["window"] == w]
-            hit = sum(any(got.get((p, j + 1)) in DISCLOSURE for j in range(key[p]["n_sentences"]))
-                      for p in ps)
-            r[f"{w}_passages_with_expert_disclosure"] = prop(hit, len(ps))
+            ps = [p for p, k in key.items() if k["window"] == w and p in done]
+            hits[w] = [int(any(got.get((p, j + 1)) in DISCLOSURE
+                               for j in range(key[p]["n_sentences"]))) for p in ps]
+            r[f"{w}_passages_with_expert_disclosure"] = prop(sum(hits[w]), len(ps))
+        if hits["w0"] and hits["w1"]:
+            import numpy as np
+            rng = np.random.default_rng(573)
+            a0, a1 = np.array(hits["w0"]), np.array(hits["w1"])
+            d = [rng.choice(a0, len(a0)).mean() - rng.choice(a1, len(a1)).mean()
+                 for _ in range(2000)]
+            r["w0_minus_w1_disclosure_share"] = {
+                "diff": round(float(a0.mean() - a1.mean()), 4),
+                "ci95": [round(float(np.percentile(d, 2.5)), 4),
+                         round(float(np.percentile(d, 97.5)), 4)],
+                "note": "passage-level bootstrap, 2000 resamples"}
         res[name] = r
     names = sorted(by_expert)
     if len(names) >= 2:
@@ -222,20 +253,27 @@ def block_c(ann: dict[str, list[dict]]) -> dict:
     return res
 
 
-def agree() -> None:
-    ann = _experts()
-    assert ann, f"no expert_annotations_*.jsonl in {paths.GOLD}: run `load` first"
+def agree(role: str = "expert") -> None:
+    ann = _experts(role)
+    assert ann, f"no {role}_annotations_*.jsonl in {paths.GOLD}: run `load` first"
     for name, rows in ann.items():
-        assert all(r["annotator"].startswith("human_expert:") for r in rows), name
-    out = {"NOTE": "Expert answers are human annotation by independent legal experts. The model "
-                   "side (labels, sentence roles, element verdicts) is AI annotation.",
+        assert all(r["annotator"].startswith(ROLES_OF_ANNOTATOR[role] + ":") for r in rows), name
+    note = ("Expert answers are human annotation by independent legal experts." if role == "expert"
+            else "HUMAN but NON-EXPERT: answers by the paper's author, who is not a lawyer and knew "
+                 "the hypotheses, but was blind to our labels, the AI tags and which passages "
+                 "were boundary or control passages. Not expert validation.")
+    out = {"NOTE": note + " The model side (labels, sentence roles, element verdicts) is AI "
+                          "annotation.",
+           "annotator_role": ROLES_OF_ANNOTATOR[role],
            "experts": sorted(ann), "A_outcome_labels": block_a(ann)}
     if paths.VERSION == "v2":
         out["B_sentence_roles"] = block_b(ann)
     else:
         out["B_sentence_roles"] = "skipped: set LEXGRAPH_VERSION=v2 (block B uses the v2 tags)"
-    out["C_element_verdicts"] = block_c(ann)
-    dest = paths.versioned(paths.EXPERIMENTS / "paper1" / "expert_agreement.json")
+    if any(r["block"] == "C" for rows in ann.values() for r in rows):
+        out["C_element_verdicts"] = block_c(ann)
+    stem = "expert_agreement.json" if role == "expert" else "author_check_agreement.json"
+    dest = paths.versioned(paths.EXPERIMENTS / "paper1" / stem)
     dest.write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1)[:3000])
     print(f"-> {dest}")
@@ -246,11 +284,12 @@ def main() -> None:
     ap.add_argument("stage", choices=("load", "agree"))
     ap.add_argument("--name")
     ap.add_argument("--file", type=Path)
+    ap.add_argument("--role", choices=tuple(ROLES_OF_ANNOTATOR), default="expert")
     a = ap.parse_args()
     if a.stage == "load":
-        load(a.name, a.file)
+        load(a.name, a.file, a.role)
     else:
-        agree()
+        agree(a.role)
 
 
 if __name__ == "__main__":

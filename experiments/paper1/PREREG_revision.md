@@ -227,3 +227,76 @@ non-disclosure sentences, nearest the disclosure sentences); label-source and bo
 of w0 − facts; a lexicon scrub with an outcome vocabulary learned on the other split
 (`lexicon_scrub`); and the margin under the protocol's tolerance rule (first offset whose upper 90%
 bound is below δ=0.03) beside the first non-significant offset. v1 and v2 files are unchanged.
+
+**2026-12-28: author check of the labels and sentence roles (written before any answer exists).**
+No legal expert could be recruited before the deadline. The author, who is not a lawyer, answers
+the existing blind pack instead (`src/eval/expert_pack.py`, same items and same guideline, sheet C
+dropped because element verdicts need legal training). The author knows the hypotheses but has never
+seen the key files, the AI tags or which passages are boundary or control passages. Answers go to
+`Data/gold/author_annotations_author.jsonl` under annotator `human_nonexpert_author:author` and are
+scored by `expert_import agree --role author` into `author_check_agreement_v2.json`. They are reported
+as a non-expert human check, never as expert validation.
+- Sheet A (150 outcome labels). Reported: agreement of our WIN/LOSE label with the author where the
+  author gives WIN or LOSE, overall and per label-source stratum, with Wilson 95% intervals, plus the
+  count of PARTLY / REMANDED / OTHER / CANNOT_TELL answers. If agreement in a land stratum has a lower
+  bound below 0.85, the paper says so beside the label-source strata of w0 − facts (§4.3), which
+  already show the effect where both labellers agree.
+- Sheet B (sentence roles). The minimum is the first 60 passages; the pack's order is already
+  shuffled, so they are a random subset, and only fully answered passages are scored. Reported:
+  Cohen's κ, author against each tagger (5 roles, and disclosure = EXPLICIT or IMPLICIT, yes/no);
+  precision and recall of the scrub rule (either tagger marks disclosure) against the author; and the
+  share of boundary (w0) and control (w1) passages containing an author-marked disclosure sentence,
+  with their difference and a passage-level bootstrap interval. The paper's claim that the residue is
+  disclosure predicts a clearly higher share in w0. Whatever the numbers, they are reported.
+
+**2026-12-28: controls for the discretisation short paper (written before the script was run).**
+A hostile review of `discretisation.tex` raised four objections that are measurable in minutes, so
+they are measured rather than argued (`v2/disc_controls.py` →
+`v2/experiments/disc_controls_{split}_v3.json`, forum and temporal, same case set as the ladder,
+paired bootstrap 2,000, seed 573).
+- *Regularisation.* Every arm used C=0.5. Each arm is refitted with C chosen by 5-fold CV on train
+  over {0.001, 0.01, 0.1, 0.5, 1, 10, 100}, its own preprocessing unchanged. If a ranking in Table 1
+  reverses under tuned C, the paper reports the tuned ranking.
+- *Era.* For every arm: arm − decade and arm + decade − decade (tuned C), and fact text with every
+  digit removed, to test whether the TF-IDF reads years. The paper's claims are restated as signal
+  beyond the decade of decision wherever the two differ.
+- *Is the soft basis induced or just a projection?* At k=66 and the selected temperature (0.25), the
+  induced centroids are replaced by: 20 draws of random unit directions; the top-66 PCA directions of
+  the train facts; 20 draws of 66 random train facts as centroids; and k-means with 4 other seeds.
+  If random directions score within 0.02 of the induced centroids, the paper stops claiming anything
+  for the *induced* basis and describes the arm as a projection of the fact embedding.
+- *Kind ablation null.* 1,000 random subsets of the 66 clusters of the size of each kind (26, 20,
+  17), scored the same way. A kind is reported as special only if its AUROC lies outside the central
+  95% of its size-matched null.
+Whatever these show is reported in the short paper.
+
+**2026-12-28: Deviation, v4 cut (written before any v4 leakage run).** A hostile review checked the
+v3 cut against the LLM labeller's grounded operative quotes, which no cut uses, and found the quote
+inside w0 in 61 of 725 forum test cases with a quote (8.4%) and 44 of 665 temporal ones (6.6%).
+The strong patterns missed adverbs set off by commas ("are, therefore, dismissed"), pronoun
+subjects ("It is accordingly dismissed") and first-person orders ("We therefore dismiss the
+appeal"), so the cut fell on the reporter's closing line after them. The same forms also left 498
+order sentences in 424 cases of the v3 facts-only baseline. v4 (`src/data/mask.py`,
+`operative_forms_v4`) adds these forms to the cut (never moving it later than v2/v3) and to the
+baseline cleaning (same submission, conditional and history filters, plus allegations, "it must be
+accepted that" and pleaded "liable to be dismissed"); match lists were read before any run. The
+independent audit (`src/eval/quote_residue.py`) then finds the quote in w0 in 1.9% (forum) and
+3.2% (temporal). Every leakage experiment is rerun under v4 / v4concl with the arms, comparisons
+and readings already fixed for v3. The sentence tags of windows the cut did not change are carried
+over from v2 by script; changed windows are tagged afresh by the same taggers and prompt. Reported
+beside the main rows: the same comparisons excluding the cases whose quote still lies in w0.
+The discretisation short paper stays on v3 (its facts come from the v1 text and its exclusion
+rule is v3's); its sensitivity to the 424 newly flagged cases is reported there. v1–v3 files are
+unchanged.
+
+**2026-12-29: Additions after the v4 runs (not pre-registered; descriptive only).** Written after
+the v4 results were read, in response to review items, and reported as unplanned:
+- `src/eval/era_baseline.py`: a decade one-hot model on the setback's identical case set, so the
+  paper can state how much of the facts-only baseline is era (forum: decade 0.605, facts +0.045).
+- `src/eval/split_overlap.py`: how many test cases the land and corpus-wide splits share (land
+  temporal and corpus temporal share 512 cases, 22% of the corpus test set), so the corpus-wide runs
+  are not presented as independent replications.
+- `src/eval/tail_reading.py` and `src/eval/disclosure_examples.py` rerun unchanged under v4.
+- The setback shape rule (cliff = w0−w1 drop larger than w1−w3 drop, w1 not above masked) is not met
+  on land forum under v4 (w0−w1 0.022 < w1−w3 0.029). The paper reports this as stated, without
+  changing the rule.

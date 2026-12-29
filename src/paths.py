@@ -50,8 +50,9 @@ for _d in (INTERIM, PROCESSED, GOLD, PATTERNS, SPLITS, CACHE):
 #   LEXGRAPH_VERSION=v3       primary
 #   LEXGRAPH_VERSION=v3concl  the concluding passage deleted too
 VERSION = os.environ.get("LEXGRAPH_VERSION", "").strip()
-assert VERSION in ("", "v2", "v2concl", "v3", "v3concl"), f"unknown LEXGRAPH_VERSION={VERSION!r}"
-BASE_VERSION = VERSION.removesuffix("concl")     # "" | v2 | v3: which masked/corpus file to read
+assert VERSION in ("", "v2", "v2concl", "v3", "v3concl", "v4", "v4concl"), f"unknown LEXGRAPH_VERSION={VERSION!r}"
+BASE_VERSION = VERSION.removesuffix("concl")     # "" | v2 | v3 | v4: which masked/corpus file to read
+CLEAN_BASELINE = BASE_VERSION in ("v3", "v4")    # v4 = the v3 cleaned baseline + the v4 cut
 
 
 def masked_text_path() -> Path:

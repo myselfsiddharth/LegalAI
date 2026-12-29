@@ -1,0 +1,89 @@
+{
+ "note": "seeded random draw (seed 573) from w0 test sentences that both AI taggers marked EXPLICIT or IMPLICIT, at most --max-words words; AI annotation, not human",
+ "split": "forum_heldout",
+ "pool_size": 778,
+ "n": 8,
+ "max_words": 40,
+ "examples": [
+  {
+   "case_id": "935369",
+   "sentence_index": 18,
+   "sentence": "2 S. C. R. 41 1. disposal of the applications filed by them under s. 9 of the Principal Act could not be granted.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "923657",
+   "sentence_index": 0,
+   "sentence": "Division Bench, therefore, the Letters Patent Appeals merited nothing but dismissal.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "194523",
+   "sentence_index": 14,
+   "sentence": "In this view of the matter, it is unnecessary to consider the question whether Pallaniappa, after the, respondent's adoption, threw the property into.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "221721",
+   "sentence_index": 12,
+   "sentence": "In the face of the aforesaid view taken by us, it is not necessary at all to go on other questions raised in the case.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "IMPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "596010",
+   "sentence_index": 5,
+   "sentence": "That disposes of the appeal.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "1706097",
+   "sentence_index": 18,
+   "sentence": "The appeal has thus no force.",
+   "roles": {
+    "qwen3-235b-a22b": "IMPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "LOSE"
+  },
+  {
+   "case_id": "1226569",
+   "sentence_index": 8,
+   "sentence": "We also find the impugned action is within the purview of law and is valid.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "WIN"
+  },
+  {
+   "case_id": "1854392",
+   "sentence_index": 13,
+   "sentence": "We agree with the view taken by the High Court and upheld the same.",
+   "roles": {
+    "qwen3-235b-a22b": "EXPLICIT",
+    "gemma4-31b-it": "EXPLICIT"
+   },
+   "label": "LOSE"
+  }
+ ]
+}

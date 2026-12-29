@@ -110,6 +110,9 @@ def scrub_cues(text: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="forum_heldout")
+    ap.add_argument("--exclude-quote-residue", action="store_true",
+                    help="v4 sensitivity (prereg 2026-12-28): drop every case whose LLM labeller quote "
+                         "still lies in w0 (experiments/paper1/quote_residue_v4.json), train and test")
     args = ap.parse_args()
 
     split = json.loads((paths.SPLITS / f"{args.split}.json").read_text())
@@ -138,8 +141,12 @@ def main() -> None:
     def ok(c):
         return c in ylab and all(arms[a].get(c, "").strip() for a in arms)
 
-    tr = [c for c in split["train"] if ok(c)]
-    te = [c for c in split["test"] if ok(c)]
+    drop = set()
+    if args.exclude_quote_residue:
+        drop = set(json.loads((paths.EXPERIMENTS / "paper1" / "quote_residue_v4.json").read_text())
+                   ["v4_in_w0_ids"])
+    tr = [c for c in split["train"] if ok(c) and c not in drop]
+    te = [c for c in split["test"] if ok(c) and c not in drop]
     lost = len([c for c in split["test"] if c in ylab]) - len(te)
     ytr = np.array([ylab[c] for c in tr])
     yte = np.array([ylab[c] for c in te])
@@ -314,7 +321,8 @@ def main() -> None:
     print(f"    ildc_minus128 - masked  {im['mean_diff']:+.4f} {im['ci95']}"
           f"{'  STILL SIGNIFICANT -> the reasoning itself adds signal' if im['ci_excludes_zero'] else '  NOT significant -> the whole advantage was the tail'}")
 
-    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"leakage_setback_{args.split}.json")
+    out = paths.versioned(paths.EXPERIMENTS / "paper1" / f"leakage_setback_{args.split}"
+                                                        f"{'_exq' if args.exclude_quote_residue else ''}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "split": args.split, "hash": split.get("hash"),

@@ -1,0 +1,331 @@
+{
+ "quotes_used": 6151,
+ "labeller": "llama4-scout-17b (AI), grounded quotes",
+ "note": "the cuts do not use these quotes; residue = quote inside the text",
+ "v4_in_w0_ids": [
+  "1870386",
+  "1574616",
+  "751015",
+  "286982",
+  "687712",
+  "1996477",
+  "1928017",
+  "443306",
+  "1224011",
+  "752712",
+  "1425747",
+  "587565",
+  "347856",
+  "390420",
+  "293632",
+  "1608793",
+  "1214330",
+  "71479",
+  "527065",
+  "174208",
+  "1968991",
+  "500723",
+  "1473373",
+  "1995089",
+  "379679",
+  "116122",
+  "594554",
+  "739777",
+  "503780",
+  "1344060",
+  "1572763",
+  "1706637",
+  "482487",
+  "1203298",
+  "1992198",
+  "900713",
+  "1919617",
+  "487379",
+  "305939",
+  "830683",
+  "710575",
+  "379296",
+  "1740382",
+  "1666141",
+  "150513",
+  "1097490",
+  "339591",
+  "1555819",
+  "291367",
+  "1362442",
+  "488907",
+  "1883818",
+  "63447541",
+  "1880790",
+  "1722040",
+  "281568",
+  "1878762",
+  "341977",
+  "1004532",
+  "284265",
+  "740675",
+  "4504378",
+  "116992",
+  "692129",
+  "1647965",
+  "100486606",
+  "53236279",
+  "46239786",
+  "20473749",
+  "167313779",
+  "172391921",
+  "160641463",
+  "14567786",
+  "75878380",
+  "50156377",
+  "149094324",
+  "118326933",
+  "43284183",
+  "13914562",
+  "143911787",
+  "143419006",
+  "109792073",
+  "197077609",
+  "180229683",
+  "129471751",
+  "130555487",
+  "95328166",
+  "55625533",
+  "64157726",
+  "157051080"
+ ],
+ "v4_in_baseline_ids": [
+  "687712",
+  "990440",
+  "347856",
+  "712047",
+  "1805297",
+  "291367",
+  "1008190",
+  "311448",
+  "692129",
+  "722142",
+  "104860043",
+  "57839806",
+  "77081689",
+  "48783751",
+  "45061898",
+  "129071287"
+ ],
+ "all_labelled": {
+  "v3": {
+   "n_cases": 4347,
+   "n_with_quote": 3985,
+   "quote_in_w0": 417,
+   "quote_in_w0_share": 0.1046,
+   "quote_in_baseline": 47,
+   "quote_in_baseline_share": 0.0118
+  },
+  "v4": {
+   "n_cases": 4324,
+   "n_with_quote": 3962,
+   "quote_in_w0": 90,
+   "quote_in_w0_share": 0.0227,
+   "quote_in_baseline": 16,
+   "quote_in_baseline_share": 0.004
+  }
+ },
+ "forum_heldout": {
+  "v3": {
+   "n_cases": 790,
+   "n_with_quote": 725,
+   "quote_in_w0": 61,
+   "quote_in_w0_share": 0.0841,
+   "quote_in_baseline": 6,
+   "quote_in_baseline_share": 0.0083
+  },
+  "v4": {
+   "n_cases": 786,
+   "n_with_quote": 721,
+   "quote_in_w0": 14,
+   "quote_in_w0_share": 0.0194,
+   "quote_in_baseline": 1,
+   "quote_in_baseline_share": 0.0014
+  }
+ },
+ "temporal_2004_2013": {
+  "v3": {
+   "n_cases": 719,
+   "n_with_quote": 665,
+   "quote_in_w0": 44,
+   "quote_in_w0_share": 0.0662,
+   "quote_in_baseline": 6,
+   "quote_in_baseline_share": 0.009
+  },
+  "v4": {
+   "n_cases": 718,
+   "n_with_quote": 664,
+   "quote_in_w0": 21,
+   "quote_in_w0_share": 0.0316,
+   "quote_in_baseline": 4,
+   "quote_in_baseline_share": 0.006
+  }
+ },
+ "v4_examples_in_w0": [
+  {
+   "doc_id": "1870386",
+   "quote": "the result is that, in our opinion, the decision of the high court cannot be assailed on either of these two points and the appeal therefore fails and is dismissed with costs."
+  },
+  {
+   "doc_id": "1574616",
+   "quote": "for the reasons given above this appeal fails and is dismissed with costs."
+  },
+  {
+   "doc_id": "751015",
+   "quote": "the appeal is allowed and the order of the judicial commissioner is set aside. we declare that the rules are void to the extent indicated above and we quash the order of the district magistrate dated "
+  },
+  {
+   "doc_id": "286982",
+   "quote": "the result, therefore, is that this appeal must be' allowed with costs both in the high court as well as in this court."
+  },
+  {
+   "doc_id": "687712",
+   "quote": "petitions nos. 337 to 349, 365, 366, 481 and 690 of 1954 will therefore stand dismissed."
+  },
+  {
+   "doc_id": "1996477",
+   "quote": "we accordingly see no ground for interfering with that decision and dismiss this appeal with costs."
+  },
+  {
+   "doc_id": "1928017",
+   "quote": "the result, therefore, is that we issue in each of the petitions a mandamus directing the respondent to forbear from giving effect to or acting in any manner under or on the basis of the said impugned"
+  },
+  {
+   "doc_id": "443306",
+   "quote": "however, since it is not possible to accede to the petitioner's argument that s. 87b is invalid, we see no alternative but to dismiss the writ petition."
+  },
+  {
+   "doc_id": "1224011",
+   "quote": "we accordingly grant the request of the appellant to with- draw claim case no. 14 of 1956 filed by him before the claims officer, gaya, in terms of the appellant's application dated november 9, 1959, "
+  },
+  {
+   "doc_id": "752712",
+   "quote": "the writ petition. is, accordingly, dismissed with costs of the respondents, one set."
+  },
+  {
+   "doc_id": "1425747",
+   "quote": "the result is that c.m.p. 2631 of 1967 is allowed and it is declared that civil appeal no. 691 of 1966 has abated, under the amended s. 5 of the act."
+  },
+  {
+   "doc_id": "587565",
+   "quote": "the appeal is dismissed with costs."
+  },
+  {
+   "doc_id": "347856",
+   "quote": "for these reasons, we are of opinion that the contentions of the petitioner fail. the petition and the appeal are both dismissed with one set of costs."
+  },
+  {
+   "doc_id": "390420",
+   "quote": "for the reasons already given we hold that the judgment and decree of the high court of madhya pradesh dated september 7, 1965 in second appeal no. 275 of 1962 should be set aside and the judgment and"
+  },
+  {
+   "doc_id": "293632",
+   "quote": "in the result, the above appeals are 'dismissed with costs and the writ petitions allowed and s. 152a(3) is struck down."
+  },
+  {
+   "doc_id": "1608793",
+   "quote": "for the reasons mentioned above civil appeal no. 1251 of 1966 is allowed and the plantiffs' suit no. 334 of 1961 is dismissed."
+  },
+  {
+   "doc_id": "1214330",
+   "quote": "as a result, the petition and the appeal are both allowed with costs. the act is declared to be invalid, so that there will be restraint on the concerned bodies, including the union government, from t"
+  },
+  {
+   "doc_id": "71479",
+   "quote": "we have, therefore, no option but to allow this appeal, quash the appellant's conviction and acquit him."
+  },
+  {
+   "doc_id": "527065",
+   "quote": "in the result all the appeals arc dismissed with costs."
+  },
+  {
+   "doc_id": "174208",
+   "quote": "we see no merit in the application to set aside the sale and are constrained to allow the appeal."
+  },
+  {
+   "doc_id": "1968991",
+   "quote": "the result is that both civil appeals nos. 612 of 1974 and 613 of 1974 fail and are dismissed with costs."
+  },
+  {
+   "doc_id": "500723",
+   "quote": "we quash the declaration published under s. 6 of the act and direct the land acquisition collector to enquire into the objection after giving an opportunity to the appellant of being heard and make th"
+  },
+  {
+   "doc_id": "1473373",
+   "quote": "there is, in our opinion, no merit in this appeal. it accordingly fails and is dismissed."
+  },
+  {
+   "doc_id": "1995089",
+   "quote": "for the reasons given above we were satisfied that the prosecution had not been able to prove its case against any of the accused beyond reasonable doubt and the appellants were, therefore, entitled t"
+  },
+  {
+   "doc_id": "379679",
+   "quote": "in the result we reverse the decree of the court below and direct the high court to dispose of the appeal on merits."
+  },
+  {
+   "doc_id": "116122",
+   "quote": "for these reasons, therefore, we reject the argument of the appellant that clause (c) of section 13a of the act would apply to the present appeal and that the appellant is. therefore, entitled to the "
+  },
+  {
+   "doc_id": "594554",
+   "quote": "in the result, we are constrained to allow the appeals. the impugned judgment and decree of the high court dated february 14. 1967 are set aside and the decree of the trial court is restored with cost"
+  },
+  {
+   "doc_id": "739777",
+   "quote": "for the foregoing reasons, we do not find any merit in this appeal which is dismissed."
+  },
+  {
+   "doc_id": "503780",
+   "quote": "in the result, the appeal is allowed without any order as to costs. the judgment of the high court is set aside and a decree for possession of the suit premises in favour of the appellant is passed."
+  },
+  {
+   "doc_id": "1344060",
+   "quote": "in the result, we do not find any merit in these appeals which are dismissed."
+  },
+  {
+   "doc_id": "1572763",
+   "quote": "for the foregoing reasons, we do not find any merit in this appeal which is dismissed with costs."
+  },
+  {
+   "doc_id": "1706637",
+   "quote": "in the result, we find no merit in these cases and they are all dismissed without any order as to the costs."
+  },
+  {
+   "doc_id": "482487",
+   "quote": "the result, therefore, is that the appeal of the union of india must succeed and is allowed and that of the new satgram engineering works fails and is dismissed, with costs throughout."
+  },
+  {
+   "doc_id": "1203298",
+   "quote": "in the result we hold that the petitioners and through them the shia community of mohalla doshipura, varanasi have established their existing customary rights to perform their religious rites, practic"
+  },
+  {
+   "doc_id": "1992198",
+   "quote": "c.m.p. has, therefore, to be allowed."
+  },
+  {
+   "doc_id": "900713",
+   "quote": "in the result, these writ petitions are all dismissed. there shall, however, be no order as to costs."
+  },
+  {
+   "doc_id": "1919617",
+   "quote": "the appeal is accordingly dismissed with costs."
+  },
+  {
+   "doc_id": "487379",
+   "quote": "in the premises the judgment and order of the allahabad high court under appeal is affirmed and the appeals nos. 1668-1669 of 1974 are dismissed with costs."
+  },
+  {
+   "doc_id": "305939",
+   "quote": "we therefore dismissed both the appeals."
+  },
+  {
+   "doc_id": "830683",
+   "quote": "in the result the appeal fails and is dismissed."
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+  "split": "forum_heldout",
+  "baseline_version": "v4",
+  "n_train": 2710,
+  "n_test": 786,
+  "test_decades": [
+    "1950",
+    "1960",
+    "1970",
+    "1980",
+    "1990",
+    "2000",
+    "2010",
+    "2020"
+  ],
+  "auroc": {
+    "decade": 0.605,
+    "masked": 0.65,
+    "w0": 0.6882
+  },
+  "paired": {
+    "masked - decade": {
+      "diff": 0.045,
+      "ci95": [
+        0.0159,
+        0.0725
+      ],
+      "ci90": [
+        0.0205,
+        0.0679
+      ],
+      "delta": 0.03,
+      "equivalent_at_delta": false,
+      "equivalence_bound": 0.0679
+    },
+    "w0 - decade": {
+      "diff": 0.0832,
+      "ci95": [
+        0.0485,
+        0.1165
+      ],
+      "ci90": [
+        0.0542,
+        0.1109
+      ],
+      "delta": 0.03,
+      "equivalent_at_delta": false,
+      "equivalence_bound": 0.1109
+    }
+  },
+  "note": "decade one-hot into class-balanced LR (C=0.5); identical case set to leakage_setback"
+}

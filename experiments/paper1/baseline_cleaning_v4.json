@@ -1,0 +1,27 @@
+{
+  "baseline_version": "v4",
+  "source": "Data/interim/masked_text_v4.jsonl",
+  "n_cases": 6954,
+  "n_cases_joined_to_text": 6954,
+  "disposition_sentences_removed": 1100,
+  "cases_with_disposition_removed": 825,
+  "header_sentences_removed": 78650,
+  "header_rule_counts": {
+    "judgment_heading": 6888,
+    "label_lines": 64,
+    "none": 2
+  },
+  "cut_on_operative_sentence": 6202,
+  "cut_region_fallback": 752,
+  "cut_earlier_than_v3_cases": 1075,
+  "cut_earlier_than_v3_median_words": 48,
+  "words_original_mean": 5562.06902502157,
+  "words_original_median": 3936.5,
+  "words_masked_mean": 2494.6505608283,
+  "words_masked_median": 1681.0,
+  "facts_heading_regex": "^\\s*(?:[IVX0-9]+[.)]\\s*)?(?:THE\\s+|BRIEF\\s+)?FACTS(?:\\s+OF\\s+THE\\s+CASE)?\\s*[:.\\-]?\\s*$",
+  "cases_with_facts_heading_line": 112,
+  "cases_with_facts_heading_line_share": 0.01610583836640782,
+  "cases_with_uppercase_facts_heading": 37,
+  "cases_with_uppercase_facts_heading_share": 0.005320678746045441
+}

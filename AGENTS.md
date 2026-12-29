@@ -1,48 +1,46 @@
 # LexGraph: legal AI research
 
 Instructions for any coding agent working in this repo (Claude Code, Cursor, Codex). Claude-specific
-tooling is in `CLAUDE.md`. Updated 2026-12-10 (v3).
+tooling is in `CLAUDE.md`. Updated 2026-12-29 (v4; papers split).
 
 ## What this is, and what phase it is in
 
 A research project on legal judgment prediction (LJP) over **all 26,688 Indian Supreme Court judgments**
 (1950–2025), focused on land/property cases.
 
-**Current priority: the ICAIL 2027 paper**, `paper/icail2027/main.tex` (ACM sigconf, anonymous,
-9 of 10 pages). It is **due 2027-01-28**, and no arXiv preprint may go up before 2027-04-19. The
+**Current priority: two ICAIL 2027 submissions**: the leakage long paper `paper/icail2027/main.tex`
+(ACM sigconf, anonymous, 9 of 10 pages) and the discretisation short paper `discretisation.tex`. It is **due 2027-01-28**, and no arXiv preprint may go up before 2027-04-19. The
 submission checklist is `paper/icail2027/README.md`. Read it before touching the paper.
 
 The second track is a **research-brief tool for litigators** (`product/`). It is a working local
 prototype, not a live product. Its full results log is `product/RESULTS.md`.
 
 ### What the research establishes (two measurements, not a working predictor)
-All numbers are from **v3** (files `*_v3.json`, `*_v3concl.json`): the v2 cut (first operative
-sentence) on a **cleaned facts-only baseline** (judge/bench header, CITATOR block, reporter disposition
-lines and every opinion's order removed; the 505 cases whose old facts-only text kept a disposition
-sentence are excluded from the discretisation runs). v2 and v1 files are kept but superseded. v1 cut
-by paragraph and left the operative order in 47% of forum final windows; its numbers (+0.111 to
-+0.181, "~128 words") must not be quoted as findings. See `PREREG_revision.md`.
-1. **Leakage.** The input construction used by the published state of the art (the final 512 words before
-   the deletion) beats facts-only by **+0.059 to +0.121** AUROC on four splits. TF-IDF loses significance
-   **32 to 512 words** back (forum 32, corpus random 128, corpus temporal 256, land temporal 512). By the
-   tolerance rule (90% upper bound < 0.03) the margin is 64 words on corpus random and 512 on corpus
-   temporal; the land splits and ILDC do not reach it by 512. Pre-registered sentence-role experiments
-   (**AI-tagged**, two LLMs) say it is outcome disclosure: removing disclosure sentences removes all of
-   it on forum (share 1.28 [0.87, 2.30]) and about two-thirds on temporal (0.68 [0.46, 1.06]);
-   volume-matched random and adjacent deletions do not. A tagger-free lexicon learned on the other split
-   agrees. Deleting the concluding passage too: forum +0.012 n.s., corpus random +0.011 (negligible at
-   ±0.03), temporal splits +0.054 / +0.033 survive. Reasoning adds only +0.014 to +0.018 after a
-   512-word cut (ILDC +0.039). Significant in 6 of 8 decades. On ILDC (its own deletion, full training
-   set) +0.098.
-2. **Discretisation** (forum, n=813). Hard projection into a symbolic vocabulary costs 0.07–0.08 AUROC
-   against the fact text. Induced vs authored vocabulary −0.009 [−0.060, +0.039]: not distinguishable,
-   not shown equivalent at ±0.03. **Era control:** decade-only scores 0.623. Masked facts-only text
-   beats it (+0.054 [+0.025, +0.080]); extracted fact text does not (+0.007, n.s.); the symbols fall
-   below it. Soft induced basis 0.619 (temperature chosen by train CV); 66 authored elements 0.518.
-3. **Honest ceiling.** On the cleaned baseline InLegalBERT on facts only does not beat TF-IDF: two seeds
-   reach 0.681, a third failed to train (dev 0.578), mean-of-seeds prediction +0.017 [−0.015, +0.048]
-   over TF-IDF (0.671), n=893. Ceiling about 0.68. The same model on the final window reaches 0.870
-   (n=788); w1 is −0.007, 90% bound 0.024, so its margin is 512 words. (v2: 0.694 / 0.883.)
+Leakage numbers are from **v4** (files `*_v4.json`, `*_v4concl.json`): a sentence cut at the first
+operative sentence in any order form (passive, active/first-person, "fails", set aside/quashed), on a
+**cleaned facts-only baseline** (header, CITATOR block, reporter disposition lines and every opinion's
+order removed: 1,100 sentences in 825 cases). v3 used a passive-only cut that left the LLM labeller's
+quoted order inside w0 in 8.4% of forum cases (v4: 1.9%); v1 cut by paragraph (47%). v1–v3 files are
+kept but superseded; do not quote them as findings. See `PREREG_revision.md`.
+1. **Leakage.** The final 512 words before the deletion beat facts-only by **+0.038 to +0.092** AUROC
+   on four splits (forum +0.038, corpus random +0.049, land temporal +0.090, corpus temporal +0.092).
+   TF-IDF loses significance **32 to 256 words** back. Tolerance margin (one-sided 90% bound < 0.03):
+   64 words on forum (fragile: bound rises again past 64) and corpus random, 512 on corpus temporal;
+   land temporal and ILDC not reached. On forum the pre-stated cliff rule is NOT met (w0−w1 +0.022
+   n.s.); the sentence-level tests carry forum. Sentence roles (**AI-tagged**, two LLMs): removing
+   disclosure removes all of it on forum (−0.015 vs facts; share 1.39 [0.77, 4.78]) and about
+   two-thirds on temporal (0.64 [0.40, 1.24]); what survives on temporal is not boundary-specific
+   (w0 vs w1, both scrubbed, +0.001). Concluding passage deleted: forum and corpus random negligible,
+   temporal splits +0.052 / +0.030 survive. Reasoning adds +0.011 to +0.019 after a 512-word cut
+   (ILDC +0.039). ILDC +0.097. Land temporal and corpus temporal share 22% of the latter's test set.
+2. **Discretisation** (short paper; v3 case set, forum n=813, tuned C). Decade-only 0.623; fact text
+   adds +0.020 [0.006, 0.034]; every hard projection adds nothing; soft projection keeps about what
+   the text keeps, whatever the basis (PCA, random facts do as well). LLM element verdicts 0.522.
+   **On the stricter v4-excluded set (n=765) the fact text adds only +0.006 n.s.**, so the measurable
+   cost of discretising is near zero there.
+3. **Honest ceiling** (v3 cut; v4 rerun needs Sol). InLegalBERT on facts only ≈ TF-IDF: two seeds
+   0.681/0.682, third failed; +0.017 [−0.015, +0.048] over TF-IDF. Ceiling about 0.68. Final window
+   0.870 (n=788); w1 −0.007, upper bound 0.024 (one-sided tolerance met, not two-sided equivalent).
 
 **Neither critique is novel.** Nigam & Deroy (2023), Watson et al. (2026), Sadowski & Chudziak (2026)
 and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, a measured

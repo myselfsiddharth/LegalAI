@@ -564,7 +564,7 @@
     -0.1397,
     -0.0297
    ],
-   "ci_excludes_zero": false
+   "ci_excludes_zero": true
   },
   "S2 + H2 soft elements - S2 soft facts": {
    "mean_diff": -0.0147,

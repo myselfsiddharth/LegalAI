@@ -1,0 +1,57 @@
+{
+  "baseline_version": "v4",
+  "corpus_source": "Data/interim/corpus_wide_v4.jsonl",
+  "corpus_temporal_rule": "train year <= 2004, test year > 2013",
+  "corpus_sizes": {
+    "temporal": {
+      "train": 7491,
+      "test": 2292
+    },
+    "random": {
+      "train": 9043,
+      "test": 2261
+    }
+  },
+  "pairs": {
+    "forum_heldout vs corpus temporal": {
+      "land_test": 902,
+      "join_rate": 1.0,
+      "land_test_in_corpus_data": 631,
+      "corpus_test": 2292,
+      "shared_test": 115,
+      "share_of_corpus_test": 0.0502,
+      "share_of_land_test": 0.1275,
+      "land_test_in_corpus_train": 386
+    },
+    "forum_heldout vs corpus random": {
+      "land_test": 902,
+      "join_rate": 1.0,
+      "land_test_in_corpus_data": 631,
+      "corpus_test": 2261,
+      "shared_test": 110,
+      "share_of_corpus_test": 0.0487,
+      "share_of_land_test": 0.122,
+      "land_test_in_corpus_train": 449
+    },
+    "temporal_2004_2013 vs corpus temporal": {
+      "land_test": 768,
+      "join_rate": 1.0,
+      "land_test_in_corpus_data": 545,
+      "corpus_test": 2292,
+      "shared_test": 512,
+      "share_of_corpus_test": 0.2234,
+      "share_of_land_test": 0.6667,
+      "land_test_in_corpus_train": 0
+    },
+    "temporal_2004_2013 vs corpus random": {
+      "land_test": 768,
+      "join_rate": 1.0,
+      "land_test_in_corpus_data": 545,
+      "corpus_test": 2261,
+      "shared_test": 96,
+      "share_of_corpus_test": 0.0425,
+      "share_of_land_test": 0.125,
+      "land_test_in_corpus_train": 416
+    }
+  }
+}
