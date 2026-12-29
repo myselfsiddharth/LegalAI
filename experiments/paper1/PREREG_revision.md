@@ -309,3 +309,8 @@ the v4 results were read, in response to review items, and reported as unplanned
   `reasoning_scrub_explicit_{split}_v4.json` without touching the pre-registered scrub file. Forum:
   the window falls to +0.010 [−0.018, +0.038] above facts (21 words removed per case); temporal
   +0.059 [+0.014, +0.101] (35 words). Reported in the paper as an unplanned arm.
+- Fine-tuned setback under v4 (`sol/v4_ft.slurm`, job run 2026-12-29), as the v4 deviation
+  specified: the same arms and three seeds as v3, with a facts-only arm trained afresh on the v4
+  cleaned text (`masked_v4`; v3's seeds are not reused). The token caches were built on the Mac
+  (transformers 5.19) rather than on Sol; Sol's tokenizer (4.46.3) gave identical ids on 40 sampled
+  windows. All 15 runs trained; none failed.

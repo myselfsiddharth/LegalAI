@@ -38,9 +38,11 @@ kept but superseded; do not quote them as findings. See `PREREG_revision.md`.
    the text keeps, whatever the basis (PCA, random facts do as well). LLM element verdicts 0.522.
    **On the stricter v4-excluded set (n=765) the fact text adds only +0.006 n.s.**, so the measurable
    cost of discretising is near zero there.
-3. **Honest ceiling** (v3 cut; v4 rerun needs Sol). InLegalBERT on facts only ≈ TF-IDF: two seeds
-   0.681/0.682, third failed; +0.017 [−0.015, +0.048] over TF-IDF. Ceiling about 0.68. Final window
-   0.870 (n=788); w1 −0.007, upper bound 0.024 (one-sided tolerance met, not two-sided equivalent).
+3. **Honest ceiling and a strong model** (v4, Sol 2026-12-29, `ft/experiments/*_v4*`). InLegalBERT
+   on facts only: three seeds 0.685/0.688/0.684; +0.027 [−0.001, +0.054] over TF-IDF (n=893), n.s.
+   Ceiling about 0.69. Setback on forum (n=784): w0 0.838, +0.150 [0.113, 0.189] over facts (TF-IDF
+   reads +0.038); 128 words back +0.033 n.s.; w1 −0.009, one-sided bound 0.021 (tolerance met, not
+   two-sided equivalent); w0−w1 +0.158. The cliff the TF-IDF forum curve lacked is plain here.
 
 **Neither critique is novel.** Nigam & Deroy (2023), Watson et al. (2026), Sadowski & Chudziak (2026)
 and Ovcharov (2026) came first. What is ours is methodological: a cue-free setback test, a measured

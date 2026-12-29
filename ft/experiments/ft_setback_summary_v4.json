@@ -1,0 +1,151 @@
+{
+ "model": "law-ai/InLegalBERT",
+ "split": "forum_heldout",
+ "n_test_common": 784,
+ "window_words": 512,
+ "bootstrap": 2000,
+ "facts_only_arm": "masked_v4",
+ "note": "masked_v4 = mean of saved facts-only seeds; each sb_offK = 512-word window ending K words before the deletion boundary (sb_off512 is w1)",
+ "results": {
+  "masked_v4": {
+   "auroc": 0.6879,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off0_v4": {
+   "auroc": 0.8377,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off128_v4": {
+   "auroc": 0.7213,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off256_v4": {
+   "auroc": 0.7013,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  },
+  "sb_off512_v4": {
+   "auroc": 0.6793,
+   "seeds": [
+    "573",
+    "574",
+    "575"
+   ]
+  }
+ },
+ "paired": {
+  "sb_off0_v4 - masked_v4": {
+   "diff": 0.1498,
+   "ci95": [
+    0.113,
+    0.1887
+   ],
+   "ci90": [
+    0.1195,
+    0.1836
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1836
+  },
+  "sb_off128_v4 - masked_v4": {
+   "diff": 0.0334,
+   "ci95": [
+    -0.0024,
+    0.071
+   ],
+   "ci90": [
+    0.0028,
+    0.0653
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0653
+  },
+  "sb_off256_v4 - masked_v4": {
+   "diff": 0.0134,
+   "ci95": [
+    -0.0236,
+    0.0518
+   ],
+   "ci90": [
+    -0.0177,
+    0.0461
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0461
+  },
+  "sb_off512_v4 - masked_v4": {
+   "diff": -0.0086,
+   "ci95": [
+    -0.0443,
+    0.0265
+   ],
+   "ci90": [
+    -0.0385,
+    0.0212
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.0385
+  },
+  "sb_off0_v4 - sb_off128_v4": {
+   "diff": 0.1165,
+   "ci95": [
+    0.0862,
+    0.1467
+   ],
+   "ci90": [
+    0.0908,
+    0.1424
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1424
+  },
+  "sb_off0_v4 - sb_off256_v4": {
+   "diff": 0.1364,
+   "ci95": [
+    0.1049,
+    0.1681
+   ],
+   "ci90": [
+    0.1095,
+    0.1636
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1636
+  },
+  "sb_off0_v4 - sb_off512_v4": {
+   "diff": 0.1584,
+   "ci95": [
+    0.1259,
+    0.19
+   ],
+   "ci90": [
+    0.1303,
+    0.1854
+   ],
+   "delta": 0.03,
+   "equivalent_at_delta": false,
+   "equivalence_bound": 0.1854
+  }
+ }
+}

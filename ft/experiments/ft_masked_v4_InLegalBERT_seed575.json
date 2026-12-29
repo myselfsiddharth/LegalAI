@@ -1,0 +1,32 @@
+{
+ "arm": "masked_v4",
+ "model": "law-ai/InLegalBERT",
+ "seed": 575,
+ "epochs": 3,
+ "device": "cuda",
+ "note": "v4 cleaned facts-only text",
+ "dev_best": {
+  "chunk": {
+   "auroc": 0.6034323272634581,
+   "acc": 0.5745492371705964
+  },
+  "case": {
+   "auroc": 0.6505301141316467,
+   "acc": 0.6066666666666667,
+   "macro_f1": 0.6030420979711041,
+   "n_cases": 450
+  }
+ },
+ "test": {
+  "chunk": {
+   "auroc": 0.6238037067754049,
+   "acc": 0.5944801896376566
+  },
+  "case": {
+   "auroc": 0.6842592872320071,
+   "acc": 0.6394176931690929,
+   "macro_f1": 0.6380446713593748,
+   "n_cases": 893
+  }
+ }
+}
